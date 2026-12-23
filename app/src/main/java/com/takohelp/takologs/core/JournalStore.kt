@@ -92,7 +92,7 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
 
     fun deleteIngestion(id: String) {
         val exp = _db.value.experiences.firstOrNull { e -> e.ingestions.any { it.id == id } } ?: return
-        upsert(exp.copy(ingestions = exp.ingestions.filterNot { it.id == id }))
+        upsert(exp.withoutIngestion(id, System.currentTimeMillis()))
     }
 
     fun addNote(experienceId: String, note: TimedNote) {

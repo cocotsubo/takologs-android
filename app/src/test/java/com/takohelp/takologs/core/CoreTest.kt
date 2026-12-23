@@ -61,6 +61,66 @@ class CoreTest {
         assertEquals(listOf("A"), m3.deleted)
     }
 
+    // --- Suppression d'une prise ---
+
+    private fun dose(id: String) = Ingestion(id = id, experienceId = "S", substanceName = "Test", ingestionTime = 1000)
+    private fun session(modifiedAt: Long, vararg ids: String) =
+        Experience(id = "S", title = "origine", modifiedAt = modifiedAt, ingestions = ids.map { dose(it) })
+    private fun Experience.doseIds() = ingestions.map { it.id }
+    /** Ce que l'autre appareil reçoit après passage par le JSON du serveur. */
+    private fun viaServer(e: Experience) = JournalDB.from(JSONObject(JournalDB(listOf(e)).toJson().toString()))
+
+    @Test fun deletedDoseStaysDeletedWhenOtherDeviceSyncs() {
+        val deleted = session(2000, "X", "Y").withoutIngestion("X", at = 3000).copy(modifiedAt = 3000)
+        assertEquals(listOf("Y"), deleted.doseIds())
+        assertEquals(listOf(DeletedIngestion("X", 3000)), deleted.deletedIngestions)
+
+        // Autre appareil : copie ancienne non modifiée, avec la prise.
+        val other = mergeJournals(JournalDB(listOf(session(2000, "X", "Y"))), viaServer(deleted), lastSync = 2500).experiences.single()
+        assertEquals(listOf("Y"), other.doseIds())
+        assertEquals(listOf(DeletedIngestion("X", 3000)), other.deletedIngestions)
+
+        // Appareil d'origine : le serveur renvoie encore la prise (ancien serveur ou ancienne app), même date.
+        val back = mergeJournals(JournalDB(listOf(deleted)), viaServer(session(3000, "X", "Y")), lastSync = 4000).experiences.single()
+        assertEquals(listOf("Y"), back.doseIds())
+        assertEquals(1, back.deletedIngestions.size)
+    }
+
+    @Test fun concurrentEditAndDeletionKeepBoth() {
+        val deleted = session(2000, "X", "Y").withoutIngestion("X", at = 3000).copy(modifiedAt = 3000)
+        val edited = session(4000, "X", "Y", "Z").copy(title = "modifiée")
+        for ((local, remote) in listOf(edited to deleted, deleted to edited)) {
+            val m = mergeJournals(JournalDB(listOf(local)), viaServer(remote), lastSync = 2500).experiences.single()
+            assertEquals("modifiée", m.title)
+            assertEquals(listOf("Y", "Z"), m.doseIds())
+            assertEquals(listOf("X"), m.deletedIngestions.map { it.id })
+        }
+        // La suppression est la plus récente : même résultat pour la prise supprimée.
+        val later = deleted.copy(modifiedAt = 5000)
+        val m = mergeJournals(JournalDB(listOf(edited)), viaServer(later), lastSync = 2500).experiences.single()
+        assertEquals(listOf("Y"), m.doseIds())
+    }
+
+    @Test fun journalWithoutDeletionMarkerIsUnchanged() {
+        val old = session(3000, "X", "Y")
+        assertTrue(!old.toJson().has("deletedIngestions"))
+        val m = mergeJournals(JournalDB(listOf(session(2000, "X"))), viaServer(old), lastSync = 2500).experiences.single()
+        assertEquals(listOf("X", "Y"), m.doseIds())
+        assertTrue(m.deletedIngestions.isEmpty())
+    }
+
+    @Test fun deletionMarkerIsScopedToItsSessionAndReadLeniently() {
+        // La même prise dans une autre session (journal importé) n'est pas touchée.
+        val copy = Experience(id = "S2", modifiedAt = 3000, ingestions = listOf(dose("X")))
+        val deleted = session(3000, "X").withoutIngestion("X", at = 3000)
+        val m = mergeJournals(JournalDB(listOf(deleted, copy)), JournalDB(), lastSync = null)
+        assertEquals(listOf("X"), m.experiences.first { it.id == "S2" }.doseIds())
+
+        val e = Experience.from(JSONObject("""{"id":"S","deletedIngestions":["A",{"id":"B","at":"2026-12-23T10:00:00.000Z"},{"at":"x"},null]}"""))
+        assertEquals(listOf("A", "B"), e.deletedIngestions.map { it.id })
+        assertEquals(ISO.parse("2026-12-23T10:00:00Z"), e.deletedIngestions[1].at)
+    }
+
     @Test fun curveMatchesIOSModel() {
         val p = CurveParams.from(listOf(20.0, 60.0), listOf(180.0, 300.0), listOf(480.0, 720.0))
         assertEquals(40.0, p.onset, 1e-9)

@@ -153,6 +153,29 @@ data class ShulginPoint(val time: Long, val level: String) {
     }
 }
 
+/**
+ * Prise supprimée, gardée dans sa session : sans cette trace, la synchro reprendrait la prise d'une copie plus ancienne.
+ * Même format que l'app iOS et le serveur : `deletedIngestions: [{ "id", "at" }]`.
+ */
+data class DeletedIngestion(val id: String, val at: Long? = null) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).apply { at?.let { put("at", ISO.string(it)) } }
+
+    companion object {
+        /** Lecture souple : objets `{id, at}` ou simples ids. */
+        fun list(a: JSONArray?): List<DeletedIngestion> {
+            if (a == null) return emptyList()
+            return (0 until a.length()).mapNotNull { i ->
+                when (val v = a.opt(i)) {
+                    is JSONObject -> v.idString()?.let { DeletedIngestion(it, v.date("at")) }
+                    is String -> DeletedIngestion(v)
+                    is Number -> DeletedIngestion(v.toLong().toString())
+                    else -> null
+                }
+            }
+        }
+    }
+}
+
 data class Experience(
     val id: String = newId(),
     val title: String = "",
@@ -172,9 +195,26 @@ data class Experience(
     val stomach: String? = null,
     val modifiedAt: Long? = null,
     val report: Map<String, String> = emptyMap(),
+    /** Prises supprimées de cette session (voir [DeletedIngestion]). */
+    val deletedIngestions: List<DeletedIngestion> = emptyList(),
 ) {
     val sortedIngestions: List<Ingestion> get() = ingestions.sortedBy { it.ingestionTime }
     val lastActivity: Long get() = ingestions.maxOfOrNull { it.ingestionTime } ?: experienceDate
+
+    /** Retire une prise et garde la trace de sa suppression. */
+    fun withoutIngestion(ingestionId: String, at: Long): Experience =
+        copy(deletedIngestions = deletedIngestions.filterNot { it.id == ingestionId } + DeletedIngestion(ingestionId, at)).withDeletionsOf()
+
+    /** Ajoute les suppressions des autres versions de la session, puis retire toutes les prises supprimées. */
+    fun withDeletionsOf(vararg others: Experience): Experience {
+        val gone = LinkedHashMap<String, DeletedIngestion>()
+        for (d in deletedIngestions + others.flatMap { it.deletedIngestions }) {
+            val known = gone[d.id]
+            if (known == null || (d.at ?: 0) > (known.at ?: 0)) gone[d.id] = d
+        }
+        if (gone.isEmpty()) return this
+        return copy(ingestions = ingestions.filterNot { it.id in gone }, deletedIngestions = gone.values.toList())
+    }
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -194,6 +234,7 @@ data class Experience(
         stomach?.let { put("stomach", it) }
         modifiedAt?.let { put("modifiedAt", ISO.string(it)) }
         if (report.isNotEmpty()) put("report", JSONObject(report))
+        if (deletedIngestions.isNotEmpty()) put("deletedIngestions", JSONArray().also { a -> deletedIngestions.forEach { a.put(it.toJson()) } })
     }
 
     companion object {
@@ -218,6 +259,7 @@ data class Experience(
                 stomach = o.str("stomach"),
                 modifiedAt = o.date("modifiedAt"),
                 report = rep?.keys()?.asSequence()?.associateWith { rep.optString(it) } ?: emptyMap(),
+                deletedIngestions = DeletedIngestion.list(o.optJSONArray("deletedIngestions")),
             )
         }
     }
@@ -267,21 +309,22 @@ data class JournalDB(
     }
 }
 
-/** Fusion utilisée par la synchronisation (même règle que l'app iOS). */
+/**
+ * Fusion utilisée par la synchronisation (même règle que l'app iOS). Quelle que soit la version gardée,
+ * une prise supprimée dans l'une des deux ne revient pas.
+ */
 fun mergeJournals(local: JournalDB, remote: JournalDB, lastSync: Long?): JournalDB {
     val deleted = (local.deleted + remote.deleted).toSet()
     val byId = LinkedHashMap<String, Experience>()
     local.experiences.forEach { byId.putIfAbsent(it.id, it) }
     for (r in remote.experiences) {
         val l = byId[r.id]
-        if (l == null) { byId[r.id] = r; continue }
+        if (l == null) { byId[r.id] = r.withDeletionsOf(); continue }
         val lm = l.modifiedAt ?: Long.MIN_VALUE
         val rm = r.modifiedAt ?: Long.MIN_VALUE
-        when {
-            rm > lm -> byId[r.id] = r
-            lm > (lastSync ?: Long.MIN_VALUE) -> Unit // modifiée ici depuis la dernière synchro : on garde la version locale
-            else -> byId[r.id] = r
-        }
+        // Modifiée ici depuis la dernière synchro et au moins aussi récente : on garde la version locale.
+        val keepLocal = rm <= lm && lm > (lastSync ?: Long.MIN_VALUE)
+        byId[r.id] = if (keepLocal) l.withDeletionsOf(r) else r.withDeletionsOf(l)
     }
     deleted.forEach { byId.remove(it) }
     return local.copy(experiences = byId.values.toList(), deleted = deleted.toList())
