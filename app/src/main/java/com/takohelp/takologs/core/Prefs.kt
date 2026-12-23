@@ -28,6 +28,8 @@ data class Settings(
     val lastSync: Long = 0,
     val reduceMotion: Boolean = false,
     val homeHidden: Set<String> = emptySet(),
+    /** Synchronise le journal au lancement et après chaque modification quand un compte est connecté. */
+    val autoSync: Boolean = true,
 )
 
 class Prefs(context: Context) {
@@ -70,6 +72,7 @@ class Prefs(context: Context) {
         lastSync = sp.getLong("lastSync", 0),
         reduceMotion = sp.getBoolean("reduceMotion", false),
         homeHidden = sp.getStringSet("homeHidden", emptySet())!!.toSet(),
+        autoSync = sp.getBoolean("autoSync", true),
     )
 
     fun update(f: (Settings) -> Settings) {
@@ -82,7 +85,7 @@ class Prefs(context: Context) {
             .putBoolean("ongoingNotification", s.ongoingNotification).putInt("noteReminderMinutes", s.noteReminderMinutes)
             .putInt("checkInReminderMinutes", s.checkInReminderMinutes).putString("serverUrl", s.serverUrl)
             .putLong("lastSync", s.lastSync).putBoolean("reduceMotion", s.reduceMotion)
-            .putStringSet("homeHidden", s.homeHidden)
+            .putStringSet("homeHidden", s.homeHidden).putBoolean("autoSync", s.autoSync)
             .apply()
     }
 
