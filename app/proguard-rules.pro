@@ -1,0 +1,8 @@
+# org.json et les modèles sont lus/écrits à la main : rien à conserver par réflexion.
+-dontwarn org.jetbrains.annotations.**
+
+# security-crypto (Tink) : annotations de compilation absentes à l'exécution
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn com.google.api.client.**
+-dontwarn org.joda.time.**

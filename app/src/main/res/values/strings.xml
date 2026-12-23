@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TakoLogs</string>
+    <string name="sc_new_session">Nouvelle session</string>
+    <string name="sc_add_dose">Ajouter une prise</string>
+    <string name="sc_current">Session en cours</string>
+    <string name="sc_note">Note de session</string>
+    <string name="sc_stats">Statistiques</string>
+</resources>

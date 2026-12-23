@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="add" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_add_dose">
+        <intent android:action="android.intent.action.VIEW" android:data="takologs://add"
+            android:targetPackage="com.takohelp.takologs" android:targetClass="com.takohelp.takologs.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="current" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_current">
+        <intent android:action="android.intent.action.VIEW" android:data="takologs://current"
+            android:targetPackage="com.takohelp.takologs" android:targetClass="com.takohelp.takologs.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="note" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_note">
+        <intent android:action="android.intent.action.VIEW" android:data="takologs://note"
+            android:targetPackage="com.takohelp.takologs" android:targetClass="com.takohelp.takologs.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="new" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_new_session">
+        <intent android:action="android.intent.action.VIEW" android:data="takologs://new"
+            android:targetPackage="com.takohelp.takologs" android:targetClass="com.takohelp.takologs.MainActivity" />
+    </shortcut>
+</shortcuts>

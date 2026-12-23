@@ -1,0 +1,206 @@
+<div align="center">
+
+<img src="docs/banner.svg" alt="TakoLogs pour Android : le journal de réduction des risques" width="100%">
+
+<br><br>
+
+[![Télécharger l'APK](https://img.shields.io/badge/%E2%AC%87%20T%C3%A9l%C3%A9charger-TakoLogs%2050.0%20%28.apk%29-e3a857?style=for-the-badge&labelColor=2b1d13)](https://github.com/cocotsubo/takologs-android/releases/latest/download/TakoLogs-50.0.apk)
+[![Toutes les versions](https://img.shields.io/badge/Releases-toutes%20les%20versions-2b1d13?style=for-the-badge&labelColor=2b1d13&color=5a3d22)](https://github.com/cocotsubo/takologs-android/releases)
+[![Le site](https://img.shields.io/badge/Site-takologs.com-2b1d13?style=for-the-badge&labelColor=2b1d13&color=5a3d22)](https://takologs.com)
+
+![Android 8+](https://img.shields.io/badge/Android-8.0%2B-2b1d13?style=flat-square&logo=android&logoColor=e3a857)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-2b1d13?style=flat-square&logo=kotlin&logoColor=e3a857)
+![Clair et sombre](https://img.shields.io/badge/th%C3%A8me-clair%20%C2%B7%20sombre-2b1d13?style=flat-square)
+![Taille](https://img.shields.io/badge/APK-3%20Mo-2b1d13?style=flat-square)
+![FR · EN](https://img.shields.io/badge/langues-FR%20%C2%B7%20EN-2b1d13?style=flat-square)
+
+**[Fonctions](#-ce-que-tu-peux-faire) · [Captures](#-en-images) · [Installer](#-installer) · [Compiler](#-compiler-depuis-les-sources) · [Confidentialité](#-confidentialité) · [English](#-in-english)**
+
+</div>
+
+---
+
+## 🐙 C'est quoi ?
+
+**TakoLogs pour Android** est l'application native (Kotlin et Jetpack Compose) du **journal de réduction des risques** TakoLogs. Tu notes ce que tu prends, l'app trace la **courbe** de chaque substance, te prévient des **mélanges risqués** et te donne accès à plus de **1 300 fiches**. Tout fonctionne **sans compte** : le journal reste sur ton téléphone, et tu peux le synchroniser avec ton compte TakoLogs si tu le veux.
+
+C'est un portage de l'app iPhone : **même format de journal, même serveur, même modèle de courbes, mêmes fiches**. Avec la synchro, une session notée sur un téléphone peut se retrouver sur l'autre.
+
+> 🍎 Tu as un iPhone ? L'app native (widgets, Live Activity, Apple Watch, messagerie chiffrée) est dans [**takologs-ios**](https://github.com/cocotsubo/takologs-ios).
+> 🌐 Le site : [**takologs.com**](https://takologs.com).
+
+---
+
+## 🧭 Ce que tu peux faire
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 📈 Suivre
+Une **session en cours** avec chrono et courbe sur l'accueil, des prises avec dose et voie, des **notes horodatées**, « Faire un point » (symptômes, carte d'urgence), l'**échelle de Shulgin**, des statistiques et un **rapport pour un médecin**.
+
+</td>
+<td width="33%" valign="top">
+
+### 🧪 Savoir
+Une encyclopédie de **1 300+ fiches** (durées, effets, interactions, tolérance), des **substances personnalisées** avec surnom, emoji et couleur, des alertes de laboratoire et un **conseil du jour**.
+
+</td>
+<td width="33%" valign="top">
+
+### 🛟 Se protéger
+Des **alertes d'interaction** pendant la session, des avertissements avant une dose forte, une **pharmacie** avec rappels et stock bas, le **sevrage** avec objectifs, la **tolérance** et une page **Urgences et ressources**.
+
+</td>
+</tr>
+</table>
+
+<details>
+<summary><b>Toutes les fonctions</b></summary>
+
+- **Accueil** : session en cours, alertes d'interaction, actions rapides (Prise, Session, Stats, Urgence), prochain médicament, dernières sessions, alertes de labo, conseil de réduction des risques. Chaque bloc peut être masqué.
+- **Logs** : recherche par substance, titre, note ou lieu, filtres (favoris, 7 jours, 30 jours, par substance).
+- **Session** : courbes par substance, doses, timeline, notes, partage, modification et suppression.
+- **Ajouter une prise** : repères de dose, avertissements, confirmation des doses fortes.
+- **TakoAI** : pose une question ou demande une action en langage naturel (« ajoute une prise », « ouvre les stats »). Chaque action demande ta confirmation et la suppression est refusée.
+- **Notifications** : « Session en cours » permanente avec chrono et boutons *Prise*, *Note* et *Point* (l'équivalent Android de la Live Activity), rappels de médicaments avec bouton *Pris*, alerte de stock bas, rappels de note et de point pendant une session.
+- **Raccourcis** : appui long sur l'icône, et liens `takologs://add`, `current`, `note`, `checkin`, `new`, `stats`, `pharmacy`, `session/<id>`.
+- **Import** : un export TakoLogs (JSON) ou un export du journal PsychonautWiki, substances personnalisées comprises.
+- **Réglages** : thème clair, sombre ou du téléphone, réduction des animations, français ou anglais selon le téléphone.
+
+</details>
+
+---
+
+## 📸 En images
+
+<img src="docs/screens.jpg" alt="Accueil, session et courbe, logs, substances, Demande à Tako, Plus" width="100%">
+
+<img src="docs/dark.jpg" alt="Accueil, logs et session en mode sombre" width="100%">
+
+<sub>Captures de l'APK de cette page sur un émulateur Android 17, avec un journal de démonstration (café, thé, un verre de vin, gomme à la nicotine, CBD, mélatonine), jamais avec de vraies données.</sub>
+
+---
+
+## 📲 Installer
+
+<div align="center">
+
+### [⬇ Télécharger TakoLogs-50.0.apk](https://github.com/cocotsubo/takologs-android/releases/latest/download/TakoLogs-50.0.apk)
+
+<sub>Ou depuis le site : [takologs.com/app/TakoLogs.apk](https://takologs.com/app/TakoLogs.apk) (toujours la dernière version publiée) · Guide : [takologs.com/app](https://takologs.com/app/)</sub>
+
+</div>
+
+1. Télécharge l'APK depuis ton téléphone.
+2. Ouvre-le. Android te demandera d'**autoriser l'installation depuis cette source** (ton navigateur ou ton gestionnaire de fichiers) : accepte pour cette fois.
+3. Lance **TakoLogs**. Sur Android 13 ou plus, accepte les notifications si tu veux la session en cours dans la barre et les rappels.
+
+<details>
+<summary>À savoir sur cet APK</summary>
+
+- Il faut **Android 8.0 ou plus** (API 26).
+- L'APK est signé avec la **clé de debug** d'Android, pas avec une clé de publication : Google Play Protect peut afficher un avertissement, tu peux continuer si tu fais confiance à ce dépôt. Pour vérifier le fichier, compare son empreinte SHA-256 avec celle indiquée dans la page de la release.
+- Une future version signée avec une autre clé demandera de **désinstaller puis réinstaller** l'app (exporte ton journal avant, ou synchronise-le avec ton compte).
+- L'app n'est pas sur le Play Store.
+
+</details>
+
+---
+
+## 🛠 Compiler depuis les sources
+
+Il te faut le **JDK 17 ou plus récent** et le **SDK Android 35**.
+
+```bash
+git clone https://github.com/cocotsubo/takologs-android.git
+cd takologs-android
+echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties   # ou la variable ANDROID_HOME
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk (R8, environ 3 Mo)
+./gradlew testDebugUnitTest    # tests unitaires et captures d'écran (Robolectric)
+```
+
+Tu peux aussi ouvrir le dossier dans **Android Studio** et lancer l'app avec ▶.
+
+| | |
+|---|---|
+| Package | `com.takohelp.takologs` |
+| Version | 50.0 (code 5000) |
+| SDK | min 26 · cible et compilation 35 |
+| Interface | Jetpack Compose, Material 3, police Josefin Sans |
+| Signature release | clé de debug, en attendant une clé de publication |
+
+<details>
+<summary>Publier avec ta propre clé</summary>
+
+```bash
+keytool -genkeypair -v -keystore takologs.jks -alias takologs -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Garde ce fichier **hors du dépôt**, puis remplace `signingConfig` dans `app/build.gradle.kts`. Ne perds jamais cette clé : les mises à jour en dépendent.
+
+</details>
+
+---
+
+## 🗂 Structure du projet
+
+| Dossier | Contenu |
+|---|---|
+| `app/src/main/java/…/core/` | Données et logique sans interface : modèles, journal JSON et fusion de synchro, catalogue et interactions, courbes (même formule que l'app iOS), pharmacie et sevrage, compte, synchro et TakoAI, réglages |
+| `…/notify/` | Notification « Session en cours », rappels de médicaments et de session, relance après redémarrage |
+| `…/ui/` | Thème (palettes calculées depuis la teinte comme sur iOS), composants, navigation et liens profonds |
+| `…/ui/screens/` | Un fichier par zone : accueil, logs, session, ajout de prise, note et point, substances, TakoAI, statistiques, soins, réglages |
+| `app/src/main/assets/` | Catalogue de substances, catégories, alertes, ressources, conseils et changelog |
+| `app/src/test/` | Tests du cœur (journal iOS, fusion, courbes) et captures d'écran automatiques |
+
+---
+
+## 🔄 Compatibilité avec iOS et le site
+
+- **Journal** : même JSON que l'app iPhone et le site. Les champs inconnus d'Android (photos, audios, rythme cardiaque, pièces jointes des notes) sont **conservés** à la réécriture.
+- **Synchro** : avec ton compte TakoLogs. La modification la plus récente gagne, une modification locale faite après la dernière synchro n'est jamais écrasée, les suppressions sont gardées.
+- **Version** : l'app Android est en **50.0**. Les nouveautés d'iOS depuis (TakoApp, thèmes, molécules 3D…) n'y sont pas encore.
+
+| iOS | Android |
+|---|---|
+| Live Activity, Dynamic Island | Notification permanente avec chrono et boutons *Prise*, *Note*, *Point* |
+| Widgets | Pas encore |
+| Siri et App Intents | Raccourcis d'icône et liens `takologs://…` |
+| HealthKit (rythme cardiaque) | Indisponible, les données existantes sont conservées |
+| Apple Watch, TakoApp (messagerie) | Pas disponible |
+
+---
+
+## 🔐 Confidentialité
+
+- Tout est stocké dans l'**espace privé de l'app**. La sauvegarde automatique d'Android est **désactivée** : ton journal ne part pas dans le cloud de Google.
+- Le jeton de ton compte est gardé dans `EncryptedSharedPreferences` (Keystore Android).
+- Permissions déclarées : `INTERNET`, `POST_NOTIFICATIONS` et `RECEIVE_BOOT_COMPLETED` (relancer les rappels après un redémarrage). Pas de position, de contacts ni de micro.
+- **TakoAI** : ta question part vers le serveur TakoLogs puis vers un modèle d'IA (xAI). Un résumé de ton journal n'est joint que si tu actives « Accès à mon journal », **désactivé par défaut**.
+- Aucune publicité, aucun traceur.
+
+---
+
+## ⚠️ Avertissement
+
+TakoLogs est un outil de **réduction des risques**, pas un conseil médical. Les durées, interactions et estimations sont **indicatives** et peuvent être inexactes : les courbes sont des modèles théoriques, pas une mesure de ton corps. En cas d'urgence : **15 / 112** (France) ou les secours locaux.
+
+## 🙏 Sources et crédits
+
+- Durées, interactions et tolérances : [PsychonautWiki](https://psychonautwiki.org) (CC BY-SA).
+- Police : Josefin Sans (SIL Open Font License).
+
+---
+
+## 🌍 In English
+
+**TakoLogs for Android** is the native app (Kotlin, Jetpack Compose) of the TakoLogs harm-reduction journal: log what you take, get a per-substance curve, interaction warnings during a session, medication reminders and an encyclopedia of 1,300+ entries. It works without an account, keeps your journal on the phone, and syncs with the iPhone app and the website when you sign in. Light and dark themes, French and English, no ads.
+
+⬇ **[Download the APK](https://github.com/cocotsubo/takologs-android/releases/latest/download/TakoLogs-50.0.apk)** (Android 8.0+, signed with the debug key: allow installs from your browser or file manager), or build it with `./gradlew assembleDebug`.
+
+*TakoLogs is a harm-reduction tool, not medical advice. In an emergency, call your local emergency number.*
+
+<div align="center"><br><sub>🐙 TakoLogs · <a href="https://takologs.com">takologs.com</a></sub></div>

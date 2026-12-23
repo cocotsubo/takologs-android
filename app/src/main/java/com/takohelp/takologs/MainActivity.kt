@@ -1,0 +1,45 @@
+package com.takohelp.takologs
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
+import com.takohelp.takologs.notify.Notifier
+import com.takohelp.takologs.notify.Reminders
+import com.takohelp.takologs.ui.TakoRoot
+
+class MainActivity : ComponentActivity() {
+    /** Lien profond en attente (raccourci de l'icône, notification) : consommé par la navigation. */
+    val pendingLink = mutableStateOf<String?>(null)
+
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        Notifier.updateSession(this)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        pendingLink.value = intent?.dataString
+        setContent { TakoRoot(this) }
+        Reminders.schedulePharmacy(this)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.dataString?.let { pendingLink.value = it }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        (application as TakoApp).journal.flush()
+    }
+
+    fun askNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
