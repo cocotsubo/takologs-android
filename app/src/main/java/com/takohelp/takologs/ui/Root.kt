@@ -43,6 +43,7 @@ import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.ui.screens.AccountScreen
 import com.takohelp.takologs.ui.screens.AddIngestionScreen
+import com.takohelp.takologs.ui.screens.CallOverlay
 import com.takohelp.takologs.ui.screens.ChatInfoScreen
 import com.takohelp.takologs.ui.screens.ChatScreen
 import com.takohelp.takologs.ui.screens.CheckInScreen
@@ -103,7 +104,7 @@ fun TakoRoot(activity: TakoActivity) {
                     Image(painterResource(R.drawable.logo_glyph), "TakoLogs", Modifier.size(96.dp).fadeIn(settings.reduceMotion), colorFilter = ColorFilter.tint(LocalPalette.current.foreground))
                 }
                 !settings.onboarded -> OnboardingScreen(onDone = { activity.askNotificationPermission() })
-                else -> { MainNav(activity); TrophyCelebration() }
+                else -> { MainNav(activity); TrophyCelebration(); CallOverlay() }
             }
         }
     }

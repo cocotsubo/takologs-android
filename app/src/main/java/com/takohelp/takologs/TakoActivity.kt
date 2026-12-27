@@ -38,7 +38,7 @@ class TakoActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // Comme sur iPhone : le journal est synchronisé à l'ouverture de l'app (si un compte est connecté).
-        (application as TakoApp).run { scheduleAutoSync(); ChatAlerts.start(this) }
+        (application as TakoApp).run { scheduleAutoSync(); ChatAlerts.start(this); calls.startRinging() }
     }
 
     override fun onPause() {
@@ -48,7 +48,7 @@ class TakoActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        (application as TakoApp).run { syncPendingChanges(); ChatAlerts.stop(this) }
+        (application as TakoApp).run { syncPendingChanges(); calls.stopRinging(); ChatAlerts.stop(this) }
     }
 
     fun askNotificationPermission() {

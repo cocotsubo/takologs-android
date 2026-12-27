@@ -8,7 +8,10 @@ import com.takohelp.takologs.core.JournalStore
 import com.takohelp.takologs.core.PharmacyStore
 import com.takohelp.takologs.core.Prefs
 import com.takohelp.takologs.core.SevrageStore
+import com.takohelp.takologs.core.CallCenter
 import com.takohelp.takologs.core.SalonStore
+import com.takohelp.takologs.ui.PhoneCallDevice
+import com.takohelp.takologs.ui.WebCallEngine
 import com.takohelp.takologs.core.SharedStore
 import com.takohelp.takologs.core.SocialApi
 import com.takohelp.takologs.core.SocialStore
@@ -40,6 +43,8 @@ class TakoApp : Application() {
     lateinit var social: SocialStore; private set
     lateinit var chat: ChatStore; private set
     lateinit var shared: SharedStore; private set
+    /** Appels chiffrés ; tout se passe sur le fil principal. */
+    val calls by lazy { CallCenter(chat, socialApi, CoroutineScope(SupervisorJob() + Dispatchers.Main), WebCallEngine(this), PhoneCallDevice(this)) }
     val salon by lazy { SalonStore(this, socialApi) }
     val wallpapers by lazy { Wallpapers(this) }
 
@@ -62,6 +67,7 @@ class TakoApp : Application() {
         chat = ChatStore(this, prefs, socialApi, trophies)
         shared = SharedStore(this, socialApi, journal, trophies, appScope)
         trophies.onUnlock = { appScope.launch { social.syncTrophies() } }
+        chat.onCallSignals = { calls.receive(it) }
         ChatAlerts.connect(this)
         Notifier.createChannels(this)
         journal.onChange = { fromSync ->

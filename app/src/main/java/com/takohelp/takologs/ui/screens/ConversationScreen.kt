@@ -44,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -146,6 +148,7 @@ fun ConversationScreen(nav: NavHostController, peer: String) {
     var photo by remember { mutableStateOf<File?>(null) }
     var menu by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
+    val call = rememberCaller(peer) { chat.error.value = it }
 
     // Relève toutes les 5 s tant que la discussion est affichée ; la session en cours du contact toutes les 30 s.
     val owner = LocalLifecycleOwner.current
@@ -201,6 +204,8 @@ fun ConversationScreen(nav: NavHostController, peer: String) {
                                 Text(if (live != null) tl("en session", "in a session") else tl("chiffré de bout en bout", "end-to-end encrypted"), style = MaterialTheme.typography.labelSmall, color = if (live != null) p.accent else p.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         } }
+                        RoundButton(Icons.Default.Videocam, tl("Appel vidéo", "Video call")) { call(true) }
+                        RoundButton(Icons.Default.Call, tl("Appel vocal", "Voice call")) { call(false) }
                         Box {
                             RoundButton(Icons.Default.MoreVert, tl("Plus d’options", "More options")) { menu = true }
                             DropdownMenu(menu, { menu = false }) {

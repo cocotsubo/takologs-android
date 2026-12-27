@@ -158,6 +158,27 @@ class TakoAppTest : DemoTest() {
         assertEquals(2, rows.length()); assertFalse(rows.toString().contains("dose"))
     }
 
+    @Test fun callScreens() {
+        conversation()
+        val engine = com.takohelp.takologs.core.FakeEngine()
+        app.calls.engine = engine
+        fun signal(t: String, id: String, name: String, video: Boolean) = lea.send("moi", JSONObject().put("t", t).put("id", id).put("sdp", "x").put("video", video).toString(), "call", name)
+        launch { sc ->
+            signal("offer", "A1", "ring:audio", false)
+            until { app.calls.state.value.phase == com.takohelp.takologs.core.CallCenter.Phase.Incoming }
+            settle(); shot("90-appel-entrant")
+            sc.onActivity { app.calls.accept(); engine.onEvent!!(com.takohelp.takologs.core.CallEngine.Event.State("connected")); engine.onEvent!!(com.takohelp.takologs.core.CallEngine.Event.Fingerprints("AB:CD:01", "12:34:56")) }
+            settle(); shot("91-appel-en-cours")
+            sc.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle()
+            assertTrue(app.calls.state.value.call != null)
+            compose.onNodeWithContentDescription("Raccrocher").performClick()
+            until { app.calls.state.value.call == null }
+            // Sans l'accord d'Android pour le micro, l'appel ne part pas et l'app l'explique.
+            open(sc, "messages?user=lea"); settle(800); shot("92-discussion-appels")
+        }
+        app.calls.engine = WebCallEngine(app)
+    }
+
     @Test fun salonScreens() {
         val now = System.currentTimeMillis() / 1000
         fun post(user: String, kind: String, text: String, payload: String = "", photo: ByteArray? = null, min: Int, likes: Int = 0) {
