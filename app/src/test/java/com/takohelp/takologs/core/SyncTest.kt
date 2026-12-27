@@ -50,6 +50,22 @@ class SyncTest {
         .put("ingestions", JSONArray(doses.map { JSONObject().put("id", it).put("substanceName", "Café").put("dose", 80).put("doseUnit", "mg").put("route", "Orale").put("ingestionTime", "2026-12-01T20:00:00.000Z").put("endTime", "2026-12-01T20:30:00.000Z").put("futur", "gardé") }))
         .apply { modifiedAt?.let { put("modifiedAt", it) } }
 
+    /** Stockage plein (un dossier à la place du fichier temporaire) : rien ne plante, rien n'est noté comme fait. */
+    @Test fun fullStorageNeitherCrashesNorMarksTheSyncDone() {
+        val old = JournalStore(app, app.catalog, app.prefs)
+        val block = java.io.File(app.filesDir, "journal.json.tmp").apply { delete(); mkdirs(); java.io.File(this, "x").writeText("x") }
+        server.journal = JSONObject().put("experiences", JSONArray(listOf(session("S1", "P1"))))
+        val a = account()
+        assertFalse(sync(a))
+        assertTrue(app.journal.saveFailed.value)
+        assertEquals(0L, app.prefs.settings.value.lastSync)
+        block.deleteRecursively()
+        assertTrue(sync(a))
+        assertFalse(app.journal.saveFailed.value)
+        assertTrue(app.prefs.settings.value.lastSync > 0)
+        old.load(); assertEquals(1, old.db.value.experiences.size)
+    }
+
     @Test fun firstSyncBringsTheWholeJournal() {
         server.journal = JSONObject().put("experiences", JSONArray((1..700).map { session("S$it", *Array(9) { j -> "P$it-$j" }) })).put("tolerance", JSONArray()).put("deleted", JSONArray())
         val a = account()

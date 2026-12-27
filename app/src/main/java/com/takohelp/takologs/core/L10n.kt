@@ -49,5 +49,9 @@ fun fmtElapsed(ms: Long): String {
 }
 
 /** Normalisation pour la recherche : minuscules et sans accents (même règle que `norm` de l'app iOS). */
-fun norm(s: String): String =
-    Normalizer.normalize(s.trim().lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+fun norm(s: String): String {
+    val t = s.trim().lowercase()
+    // Appelée des milliers de fois par recherche : rien à retirer d'un texte sans accent.
+    return if (t.all { it.code < 128 }) t else Normalizer.normalize(t, Normalizer.Form.NFD).replace(accents, "")
+}
+private val accents = Regex("\\p{M}+")

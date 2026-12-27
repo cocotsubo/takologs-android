@@ -258,6 +258,7 @@ class Catalog(private val context: Context) {
             JSONArray(customFile.readText()).mapObjects { CustomSubstance.from(it) }
         }.getOrDefault(emptyList())
         rebuild()
+        keys() // préparé ici, hors du fil principal
         isLoaded = true
     }
 
@@ -304,24 +305,37 @@ class Catalog(private val context: Context) {
 
     // --- Recherche (scores identiques au site) ---
 
-    private fun score(s: Substance, q: String): Int {
-        val names = listOf(norm(s.name), norm(s.en?.str("name") ?: ""))
-        val aliases = (s.aliases + s.en?.optJSONArray("aliases").strings()).map(::norm)
-        if (q in names) return 0
-        if (names.any { it.isNotEmpty() && it.startsWith(q) }) return 1
-        if (q in aliases) return 2
-        if (names.any { it.isNotEmpty() && it.contains(q) }) return 3
-        if (aliases.any { it.startsWith(q) }) return 4
-        if (aliases.any { it.contains(q) }) return 5
-        val extra = norm(listOf(s.chemicalClass, s.psychoactiveClass, categoryLabel(s.category), s.displayClass).joinToString(" "))
-        if (extra.contains(q)) return 6
-        return -1
+    /** Textes d'une fiche déjà normalisés : la recherche se relance à chaque lettre tapée. */
+    private class Keys(val s: Substance, val names: List<String>, val aliases: List<String>, val extra: String)
+    private class Index(val source: List<Substance>, val french: Boolean, val keys: List<Keys>)
+    @Volatile private var index: Index? = null
+
+    private fun keys(): List<Keys> {
+        val l = substances; val fr = L10n.isFrench
+        index?.let { if (it.source === l && it.french == fr) return it.keys }
+        val k = l.map { s ->
+            Keys(s, listOf(norm(s.name), norm(s.en?.str("name") ?: "")), (s.aliases + s.en?.optJSONArray("aliases").strings()).map(::norm),
+                norm(listOf(s.chemicalClass, s.psychoactiveClass, categoryLabel(s.category), s.displayClass).joinToString(" ")))
+        }
+        index = Index(l, fr, k)
+        return k
+    }
+
+    private fun score(k: Keys, q: String): Int = when {
+        q in k.names -> 0
+        k.names.any { it.isNotEmpty() && it.startsWith(q) } -> 1
+        q in k.aliases -> 2
+        k.names.any { it.isNotEmpty() && it.contains(q) } -> 3
+        k.aliases.any { it.startsWith(q) } -> 4
+        k.aliases.any { it.contains(q) } -> 5
+        k.extra.contains(q) -> 6
+        else -> -1
     }
 
     fun search(query: String, category: String? = null, limit: Int? = null): List<Substance> {
         val q = norm(query)
-        var list = if (q.isEmpty()) substances else substances.mapNotNull { s ->
-            val sc = score(s, q); if (sc >= 0) s to sc else null
+        var list = if (q.isEmpty()) substances else keys().mapNotNull { k ->
+            val sc = score(k, q); if (sc >= 0) k.s to sc else null
         }.sortedBy { it.second }.map { it.first }
         if (category != null) list = list.filter { it.category == category }
         return if (limit != null) list.take(limit) else list

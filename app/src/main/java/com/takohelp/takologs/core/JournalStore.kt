@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 
 /** Une prise encore active, prête pour la courbe en direct. */
@@ -67,17 +68,31 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
 
     private fun scheduleSave() {
         saveJob?.cancel()
-        saveJob = scope.launch { delay(250); flush() }
+        saveJob = scope.launch {
+            delay(250)
+            // Stockage plein : on réessaie, de plus en plus rarement, tant que l'app est ouverte.
+            var wait = 2_000L
+            while (!flush()) { delay(wait); wait = (wait * 2).coerceAtMost(60_000) }
+        }
     }
 
-    /** Écrit le journal sur le téléphone, seulement s'il a changé (un journal complet pèse plus d'1 Mo). */
+    /** Vrai tant que la dernière modification n'a pas pu être écrite sur le téléphone. */
+    private val _saveFailed = MutableStateFlow(false)
+    val saveFailed: StateFlow<Boolean> = _saveFailed
+
+    /**
+     * Écrit le journal sur le téléphone, seulement s'il a changé (un journal complet pèse plus d'1 Mo).
+     * Renvoie faux si l'écriture échoue (stockage plein…) : le fichier précédent reste intact.
+     */
     @Synchronized
-    fun flush() {
+    fun flush(): Boolean {
         val db = _db.value
-        if (db === savedDb) return
+        if (db === savedDb) return true
         val tmp = File(file.parentFile, "journal.json.tmp")
-        tmp.writeText(db.toJson().toString())
-        if (tmp.renameTo(file)) savedDb = db
+        val ok = try { tmp.writeText(db.toJson().toString()); tmp.renameTo(file) } catch (_: IOException) { false }
+        if (ok) savedDb = db else tmp.delete()
+        _saveFailed.value = !ok
+        return ok
     }
 
     /** Fusionne la copie du serveur sans perdre une modification faite pendant l'échange. */

@@ -77,6 +77,7 @@ class AccountStore(private val prefs: Prefs) {
         const val DEFAULT_URL = "https://www.takologs.com"
         /** Un journal complet peut dépasser 1 Mo : on laisse 2 minutes à chaque échange de synchro. */
         const val SYNC_TIMEOUT_MS = 120_000
+        private const val NOT_SAVED = "journal non enregistré"
         val candidates = listOf("https://www.takologs.com", "https://takologs.com", "https://takohelp.com", "https://www.takohelp.com")
 
         fun message(code: String): String = when (code) {
@@ -221,7 +222,8 @@ class AccountStore(private val prefs: Prefs) {
                 val snapshotAt = System.currentTimeMillis()
                 val revision = journal.revision
                 val merge = journal.mergeFromServer(remote, prefs.settings.value.lastSync.takeIf { it > 0 })
-                journal.flush()
+                // Journal non enregistré ici : la synchro ne doit pas se noter comme faite.
+                if (!journal.flush()) throw IOException(NOT_SAVED)
 
                 var serverSessions = remote.experiences.size
                 if (merge.localContributed) {
@@ -245,6 +247,7 @@ class AccountStore(private val prefs: Prefs) {
             val why = when {
                 e is SocketTimeoutException -> tl("délai dépassé", "timed out")
                 e is UnknownHostException -> tl("pas de connexion", "no connection")
+                e.message == NOT_SAVED -> tl("stockage du téléphone plein ?", "phone storage full?")
                 e.message?.startsWith("HTTP") == true -> e.message
                 else -> null
             }

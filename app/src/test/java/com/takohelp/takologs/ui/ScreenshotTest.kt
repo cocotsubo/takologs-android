@@ -77,7 +77,8 @@ class ScreenshotTest {
         compose.mainClock.autoAdvance = false
         ActivityScenario.launch(TakoActivity::class.java).use {
             shot("01-accueil")
-            tap("Logs"); shot("02-logs")
+            // Texte exact : « TakoLogs », en titre de l'accueil, contient aussi « Logs ».
+            compose.onAllNodesWithText("Logs").onFirst().performClick(); compose.mainClock.advanceTimeBy(800); shot("02-logs")
             tap("Soirée chez Sam"); shot("03-session")
             back(it)
             tap("Substances"); shot("04-substances")

@@ -101,6 +101,7 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
     val friends by app.social.contacts.collectAsState()
     val threads by app.chat.threads.collectAsState()
     val pinned by app.social.pinned.collectAsState()
+    val saveFailed by app.journal.saveFailed.collectAsState()
     val chatOn by app.chat.enabled.collectAsState()
     val people = remember(friends, threads, pinned, chatOn) { ContactShortcuts.top(app, 6) }
 
@@ -120,6 +121,12 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
                     )
                 }
             }
+        }
+
+        if (saveFailed) item {
+            RiskBanner(RiskKind.DANGER, tl("Journal non enregistré", "Journal not saved"),
+                tl("Le téléphone n’a pas pu l’écrire, sans doute faute de place. Libère de l’espace et garde l’app ouverte : elle réessaie toute seule.",
+                    "Your phone couldn’t write it, probably because storage is full. Free some space and keep the app open: it retries by itself."))
         }
 
         // Session en cours, épinglée en haut, mise à jour en temps réel.

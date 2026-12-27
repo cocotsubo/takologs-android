@@ -105,6 +105,7 @@ fun AddIngestionScreen(nav: NavHostController, expArg: String?, slugArg: String?
         if (expArg.isNullOrBlank()) nav.navigate("session/$id")
     }
 
+    val results = remember(query, app.catalog.custom) { app.catalog.search(query, limit = 30) }
     TakoScreen(tl("Ajouter une prise", "Add a dose"), { nav.popBackStack() }) { m ->
         LazyColumn(m.fillMaxSize().imePadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (picked == null) {
@@ -120,7 +121,6 @@ fun AddIngestionScreen(nav: NavHostController, expArg: String?, slugArg: String?
                         route = e.route; unit = e.unit; doseText = e.dose?.let(::fmtNumber) ?: ""
                     }
                 }
-                val results = app.catalog.search(query, limit = 30)
                 items(results, key = { it.slug }) { s ->
                     TakoCard(onClick = { choose(s) }, padding = 12.dp) {
                         Row {
