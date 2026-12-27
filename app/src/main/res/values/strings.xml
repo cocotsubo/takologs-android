@@ -6,4 +6,7 @@
     <string name="sc_current">Session en cours</string>
     <string name="sc_note">Note de session</string>
     <string name="sc_stats">Statistiques</string>
+    <string name="widget_contacts">Contacts TakoApp</string>
+    <string name="widget_description">Écris à tes contacts en un geste.</string>
+    <string name="widget_empty">Ajoute des contacts dans TakoApp pour les retrouver ici.</string>
 </resources>

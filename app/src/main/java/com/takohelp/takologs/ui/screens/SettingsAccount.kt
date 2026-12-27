@@ -140,7 +140,7 @@ fun SettingsScreen(nav: NavHostController) {
             }
             TakoCard {
                 Text(tl("Accueil", "Home"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
-                listOf("recent" to tl("Sessions récentes", "Recent sessions"), "meds" to tl("Prochain médicament", "Next medication"), "alerts" to tl("Alertes de laboratoires", "Lab alerts"), "tips" to tl("Conseil du jour", "Tip of the day")).forEach { (k, l) ->
+                listOf("contacts" to tl("Contacts TakoApp", "TakoApp contacts"), "recent" to tl("Sessions récentes", "Recent sessions"), "meds" to tl("Prochain médicament", "Next medication"), "alerts" to tl("Alertes de laboratoires", "Lab alerts"), "tips" to tl("Conseil du jour", "Tip of the day")).forEach { (k, l) ->
                     ToggleRow(l, null, k !in s.homeHidden) { v -> app.prefs.update { it.copy(homeHidden = if (v) it.homeHidden - k else it.homeHidden + k) } }
                 }
             }

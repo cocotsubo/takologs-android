@@ -122,12 +122,15 @@ fun TakoAppScreen(nav: NavHostController, outer: PaddingValues) {
     val threads by app.chat.threads.collectAsState()
     val enabled by app.chat.enabled.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
+    var refused by remember { mutableStateOf<String?>(null) }
+    val call = rememberCaller { refused = it }
     LaunchedEffect(user?.id) { app.chat.bind(); app.shared.bind(); app.social.refresh(); app.chat.refresh() }
 
     val q = query.trim().lowercase()
     val people = contacts.friends.filter { f -> q.isEmpty() || f.display.lowercase().contains(q) || f.name.lowercase().contains(q) || threads[f.id].orEmpty().any { it.text.lowercase().contains(q) } }
         .sortedWith(compareByDescending<SocialPerson> { threads[it.id]?.lastOrNull()?.date ?: 0L }.thenBy { it.display })
 
+    Notice(refused) { refused = null }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = outer.calculateBottomPadding() + 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,7 +157,7 @@ fun TakoAppScreen(nav: NavHostController, outer: PaddingValues) {
                 @Composable fun line() { if (!first) HorizontalDivider(Modifier.padding(start = 82.dp), color = p.foreground.copy(alpha = 0.08f)); first = false }
                 if (q.isEmpty() || "tako ai".contains(q)) { line(); TakoAIRow { nav.navigate("takoai") } }
                 if (user != null && (q.isEmpty() || "salon".contains(q))) { line(); SalonRow { nav.navigate("salon") } }
-                if (enabled) people.forEach { line(); ConversationRow(nav, it) }
+                if (enabled) people.forEach { line(); ConversationRow(nav, it, call) }
             }
         }
         item {
@@ -170,6 +173,11 @@ fun TakoAppScreen(nav: NavHostController, outer: PaddingValues) {
             }
         }
     }
+}
+
+@Composable
+internal fun Notice(text: String?, close: () -> Unit) {
+    if (text != null) AlertDialog(close, text = { Text(text) }, confirmButton = { TextButton(close) { Text("OK") } })
 }
 
 @Composable
@@ -237,7 +245,7 @@ private fun TakoAIRow(onClick: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ConversationRow(nav: NavHostController, person: SocialPerson) {
+private fun ConversationRow(nav: NavHostController, person: SocialPerson, call: (String, Boolean) -> Unit) {
     val app = TakoApp.instance
     val p = LocalPalette.current
     val scope = rememberMainScope()
@@ -259,15 +267,14 @@ private fun ConversationRow(nav: NavHostController, person: SocialPerson) {
                     if (last != null && last.sender == app.chat.me) ReadTicks(last.readAt != null, p.secondary)
                     Text(last?.preview ?: tl("Touche pour écrire", "Tap to write"), style = MaterialTheme.typography.bodyMedium, color = p.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (person.id in pinned) Icon(Icons.Default.PushPin, tl("Raccourci", "Shortcut"), Modifier.size(13.dp), tint = p.secondary)
-                    if (n > 0) Box(Modifier.clip(CircleShape).background(p.accent).widthIn(min = 20.dp).padding(horizontal = 6.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
-                        Text("$n", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = inkOn(p.accent))
+                    if (n > 0) Box(Modifier.clip(CircleShape).background(p.accent).widthIn(min = 22.dp).padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+                        Text("$n", fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = inkOn(p.accent))
                     }
                 }
             }
         }
         DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem({ Text(if (person.id in pinned) tl("Retirer des raccourcis", "Remove from shortcuts") else tl("Ajouter aux raccourcis", "Add to shortcuts")) }, { menu = false; app.social.togglePin(person.id) })
-            DropdownMenuItem({ Text(tl("Fiche du contact", "Contact card")) }, { menu = false; nav.navigate("contact/${person.id}") })
+            ContactMenuItems(nav, person.id, { menu = false }, call)
             DropdownMenuItem({ Text(tl("Effacer la discussion sur ce téléphone", "Clear chat on this phone"), color = p.danger) }, { menu = false; scope.launch { app.chat.clear(person.id) } })
         }
     }

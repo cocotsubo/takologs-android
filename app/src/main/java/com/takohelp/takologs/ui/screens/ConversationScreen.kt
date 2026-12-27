@@ -148,7 +148,7 @@ fun ConversationScreen(nav: NavHostController, peer: String) {
     var photo by remember { mutableStateOf<File?>(null) }
     var menu by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
-    val call = rememberCaller(peer) { chat.error.value = it }
+    val call = rememberCaller { chat.error.value = it }
 
     // Relève toutes les 5 s tant que la discussion est affichée ; la session en cours du contact toutes les 30 s.
     val owner = LocalLifecycleOwner.current
@@ -204,8 +204,8 @@ fun ConversationScreen(nav: NavHostController, peer: String) {
                                 Text(if (live != null) tl("en session", "in a session") else tl("chiffré de bout en bout", "end-to-end encrypted"), style = MaterialTheme.typography.labelSmall, color = if (live != null) p.accent else p.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         } }
-                        RoundButton(Icons.Default.Videocam, tl("Appel vidéo", "Video call")) { call(true) }
-                        RoundButton(Icons.Default.Call, tl("Appel vocal", "Voice call")) { call(false) }
+                        RoundButton(Icons.Default.Videocam, tl("Appel vidéo", "Video call")) { call(peer, true) }
+                        RoundButton(Icons.Default.Call, tl("Appel vocal", "Voice call")) { call(peer, false) }
                         Box {
                             RoundButton(Icons.Default.MoreVert, tl("Plus d’options", "More options")) { menu = true }
                             DropdownMenu(menu, { menu = false }) {

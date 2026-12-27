@@ -158,6 +158,50 @@ class TakoAppTest : DemoTest() {
         assertEquals(2, rows.length()); assertFalse(rows.toString().contains("dose"))
     }
 
+    private fun shortcuts() = androidx.core.content.pm.ShortcutManagerCompat.getDynamicShortcuts(app).sortedBy { it.rank }
+
+    @Test fun contactsAreOneTapAway() {
+        conversation()
+        runBlocking { app.chat.refresh() }
+        // Accueil
+        launch { sc ->
+            settle(1200); shot("93-accueil-contacts")
+            compose.onAllNodesWithText("@sam").onFirst().performTouchInput { longClick() }; settle()
+            compose.onAllNodesWithText("Ajouter aux raccourcis").onFirst().performClick(); settle()
+            assertEquals(listOf("sam"), app.social.pinned.value)
+            compose.onAllNodesWithText("@lea_h2o").onFirst().performClick(); settle(800)
+            compose.onNode(hasContentDescription("Écrire un message")).assertExists()
+        }
+        // Appui long sur l'icône : deux contacts, l'épinglé d'abord, liés à l'icône active.
+        runBlocking { com.takohelp.takologs.notify.ContactShortcuts.refresh(app) }
+        assertEquals(listOf("@sam", "@lea_h2o"), shortcuts().map { it.shortLabel.toString() })
+        assertEquals("takologs://messages?user=sam", shortcuts()[0].intent.dataString)
+        assertEquals("com.takohelp.takologs.MainActivity", shortcuts()[0].activity!!.className)
+        com.takohelp.takologs.ui.screens.AppIcons.apply(app, "retro")
+        runBlocking { com.takohelp.takologs.notify.ContactShortcuts.refresh(app) }
+        assertEquals("com.takohelp.takologs.IconRetro", shortcuts()[0].activity!!.className)
+        com.takohelp.takologs.ui.screens.AppIcons.apply(app, "")
+        // Widget
+        fun widget(people: List<com.takohelp.takologs.core.SocialPerson>, name: String): android.view.View {
+            val host = android.widget.FrameLayout(app)
+            val v = com.takohelp.takologs.notify.ContactsWidget.views(app, people).apply(app, host)
+            val w = android.view.View.MeasureSpec.makeMeasureSpec(720, android.view.View.MeasureSpec.EXACTLY); val h = android.view.View.MeasureSpec.makeMeasureSpec(190, android.view.View.MeasureSpec.EXACTLY)
+            host.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1)); host.measure(w, h); host.layout(0, 0, 720, 190)
+            val b = Bitmap.createBitmap(720, 190, Bitmap.Config.ARGB_8888); host.draw(Canvas(b))
+            java.io.File("build/outputs/roborazzi/$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            return v
+        }
+        val top = com.takohelp.takologs.notify.ContactShortcuts.top(app, 4)
+        val v = widget(top, "94-widget")
+        assertEquals("@sam", v.findViewById<android.widget.TextView>(com.takohelp.takologs.R.id.name1).text.toString())
+        assertEquals(android.view.View.GONE, v.findViewById<android.view.View>(com.takohelp.takologs.R.id.slot3).visibility)
+        widget(emptyList(), "95-widget-vide")
+        // Déconnecté : plus aucun contact hors de l'app.
+        app.prefs.token = null
+        runBlocking { com.takohelp.takologs.notify.ContactShortcuts.refresh(app) }
+        assertTrue(shortcuts().isEmpty())
+    }
+
     @Test fun callScreens() {
         conversation()
         val engine = com.takohelp.takologs.core.FakeEngine()

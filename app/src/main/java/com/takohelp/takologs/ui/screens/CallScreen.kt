@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +47,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.navigation.NavHostController
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.CallCenter.Phase
 import com.takohelp.takologs.core.VoicePlayer
@@ -77,7 +80,7 @@ import kotlinx.coroutines.delay
 internal fun rememberCallPermission(go: (video: Boolean, granted: Boolean) -> Unit): (Boolean) -> Unit {
     val ctx = LocalContext.current
     val action by rememberUpdatedState(go)
-    var video by remember { mutableStateOf(false) }
+    var video by rememberSaveable { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { action(video, missing(ctx, video).isEmpty()) }
     return { v -> video = v; missing(ctx, v).let { if (it.isEmpty()) action(v, true) else ask.launch(it) } }
 }
@@ -85,11 +88,29 @@ internal fun rememberCallPermission(go: (video: Boolean, granted: Boolean) -> Un
 private fun missing(ctx: Context, video: Boolean) = listOfNotNull(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA.takeIf { video })
     .filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
 
-/** Lance un appel vers ce contact, après l'autorisation d'Android. */
+/** Lance un appel vers un contact, après l'autorisation d'Android. */
 @Composable
-internal fun rememberCaller(peer: String, onRefused: (String) -> Unit): (Boolean) -> Unit = rememberCallPermission { video, ok ->
-    if (ok) TakoApp.instance.calls.start(peer, video)
-    else onRefused(tl("Autorise le micro (et la caméra) pour TakoLogs dans les réglages d’Android.", "Allow the microphone (and camera) for TakoLogs in Android settings."))
+internal fun rememberCaller(onRefused: (String) -> Unit): (peer: String, video: Boolean) -> Unit {
+    // Gardé si l'écran est recréé pendant la demande d'autorisation.
+    var peer by rememberSaveable { mutableStateOf("") }
+    val ask = rememberCallPermission { video, ok ->
+        if (ok) TakoApp.instance.calls.start(peer, video)
+        else onRefused(tl("Autorise le micro (et la caméra) pour TakoLogs dans les réglages d’Android.", "Allow the microphone (and camera) for TakoLogs in Android settings."))
+    }
+    return { p, video -> peer = p; ask(video) }
+}
+
+/** Menu d'un contact (appui long) : message, appels, raccourci. */
+@Composable
+internal fun ContactMenuItems(nav: NavHostController, id: String, close: () -> Unit, call: (String, Boolean) -> Unit) {
+    val app = TakoApp.instance
+    val pinned by app.social.pinned.collectAsState()
+    @Composable fun entry(label: String, f: () -> Unit) = DropdownMenuItem({ Text(label) }, { close(); f() })
+    entry(tl("Message", "Message")) { nav.navigate("messages/$id") }
+    entry(tl("Appel vocal", "Voice call")) { call(id, false) }
+    entry(tl("Appel vidéo", "Video call")) { call(id, true) }
+    entry(if (id in pinned) tl("Retirer des raccourcis", "Remove from shortcuts") else tl("Ajouter aux raccourcis", "Add to shortcuts")) { app.social.togglePin(id) }
+    entry(tl("Fiche du contact", "Contact card")) { nav.navigate("contact/$id") }
 }
 
 /** Écran d'appel, entrant ou sortant, par-dessus toute l'app. */

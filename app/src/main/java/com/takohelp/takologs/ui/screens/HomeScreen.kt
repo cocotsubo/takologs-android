@@ -1,5 +1,20 @@
 package com.takohelp.takologs.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import com.takohelp.takologs.core.SocialPerson
+import com.takohelp.takologs.notify.ContactShortcuts
+import com.takohelp.takologs.ui.ContactAvatar
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -83,6 +98,11 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
         }.getOrDefault(emptyList())
     }
     val hidden = settings.homeHidden
+    val friends by app.social.contacts.collectAsState()
+    val threads by app.chat.threads.collectAsState()
+    val pinned by app.social.pinned.collectAsState()
+    val chatOn by app.chat.enabled.collectAsState()
+    val people = remember(friends, threads, pinned, chatOn) { ContactShortcuts.top(app, 6) }
 
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
@@ -158,6 +178,8 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
             }
         }
 
+        if (people.isNotEmpty() && "contacts" !in hidden) item { HomeContacts(nav, people) }
+
         val nextMed = meds.filter { it.active }.mapNotNull { m -> app.pharmacy.nextDose(m)?.let { m to it } }.minByOrNull { it.second }
         if (nextMed != null && "meds" !in hidden) item {
             TakoCard(onClick = { nav.navigate("pharmacy") }) {
@@ -209,6 +231,39 @@ private fun QuickAction(emoji: String, label: String, modifier: Modifier, onClic
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(emoji, fontSize = 22.sp)
             Text(label, style = MaterialTheme.typography.labelMedium, color = p.foreground, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** Contacts en un geste ; appui long : message, appels, raccourci. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeContacts(nav: NavHostController, people: List<SocialPerson>) {
+    val app = TakoApp.instance
+    val p = LocalPalette.current
+    val unread by app.chat.unread.collectAsState()
+    var menu by remember { mutableStateOf<String?>(null) }
+    var refused by remember { mutableStateOf<String?>(null) }
+    val call = rememberCaller { refused = it }
+    Notice(refused) { refused = null }
+    TakoCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Contacts", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = p.accent)
+            Text("TakoApp", Modifier.clickable { nav.navigate("chat") }, style = MaterialTheme.typography.labelLarge, color = p.secondary)
+        }
+        ScrollRow(14) {
+            people.forEach { c ->
+                Column(Modifier.width(64.dp).combinedClickable(onLongClick = { menu = c.id }, onLongClickLabel = tl("Plus d’options", "More options"), onClick = { nav.navigate("messages/${c.id}") }), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box {
+                        ContactAvatar(c, 54.dp)
+                        (unread[c.id] ?: 0).let { n ->
+                            if (n > 0) Box(Modifier.align(Alignment.TopEnd).clip(CircleShape).background(p.danger).padding(horizontal = 6.dp, vertical = 1.dp)) { Text("${minOf(n, 99)}", style = MaterialTheme.typography.labelSmall, color = Color.White) }
+                        }
+                        DropdownMenu(menu == c.id, { menu = null }) { ContactMenuItems(nav, c.id, { menu = null }, call) }
+                    }
+                    Text(c.display, style = MaterialTheme.typography.labelSmall, color = p.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }

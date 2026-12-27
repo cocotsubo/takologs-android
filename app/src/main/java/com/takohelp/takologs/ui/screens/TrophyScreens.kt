@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.takohelp.takologs.TakoApp
+import com.takohelp.takologs.notify.ContactShortcuts
+import kotlinx.coroutines.launch
 import com.takohelp.takologs.core.L10n
 import com.takohelp.takologs.core.Trophies
 import com.takohelp.takologs.core.Trophy
@@ -127,6 +129,12 @@ fun TrophyCelebration() {
 object AppIcons {
     private fun component(ctx: Context, id: String) = ComponentName(ctx.packageName, "com.takohelp.takologs." + if (id.isEmpty()) "MainActivity" else "Icon" + id.replaceFirstChar { it.uppercase() })
 
+    /** Entrée du lanceur active (l'icône choisie). */
+    fun current(ctx: Context): ComponentName {
+        val on = FantasyTheme.entries.map { component(ctx, it.id) }.firstOrNull { ctx.packageManager.getComponentEnabledSetting(it) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }
+        return on ?: component(ctx, "")
+    }
+
     fun apply(ctx: Context, id: String) {
         val pm = ctx.packageManager
         val ids = listOf("") + FantasyTheme.entries.map { it.id }
@@ -134,6 +142,8 @@ object AppIcons {
         for (i in ids.sortedByDescending { it == id }) pm.setComponentEnabledSetting(
             component(ctx, i), if (i == id) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP,
         )
+        // Les raccourcis vers les contacts dépendent de l'entrée active.
+        TakoApp.instance.run { appScope.launch { ContactShortcuts.refresh(this@run) } }
     }
 }
 

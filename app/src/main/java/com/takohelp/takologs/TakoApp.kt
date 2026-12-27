@@ -18,6 +18,7 @@ import com.takohelp.takologs.core.SocialStore
 import com.takohelp.takologs.core.Trophies
 import com.takohelp.takologs.core.TrophyEvent
 import com.takohelp.takologs.notify.ChatAlerts
+import com.takohelp.takologs.notify.ContactShortcuts
 import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.notify.Reminders
 import com.takohelp.takologs.ui.Wallpapers
@@ -69,6 +70,7 @@ class TakoApp : Application() {
         trophies.onUnlock = { appScope.launch { social.syncTrophies() } }
         chat.onCallSignals = { calls.receive(it) }
         ChatAlerts.connect(this)
+        ContactShortcuts.connect(this)
         Notifier.createChannels(this)
         journal.onChange = { fromSync ->
             Notifier.updateSession(this)
