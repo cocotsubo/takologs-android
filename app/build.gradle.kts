@@ -61,6 +61,10 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    // Déjà embarquée par security-crypto : X25519, HKDF et ChaCha20-Poly1305 des messages (mêmes algorithmes que l'iPhone).
+    implementation("com.google.crypto.tink:tink-android:1.8.0")
+    // QR code d'invitation à une session partagée.
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.18.1")

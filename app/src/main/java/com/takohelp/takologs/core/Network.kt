@@ -23,8 +23,13 @@ class NetError(val code: String, message: String) : Exception(message)
 
 object Http {
     data class Resp(val status: Int, val body: String)
+    class Raw(val status: Int, val bytes: ByteArray)
 
     suspend fun request(url: String, method: String = "POST", body: JSONObject? = null, bearer: String? = null, timeoutMs: Int = 25_000): Resp =
+        raw(url, method, body, bearer, timeoutMs).let { Resp(it.status, it.bytes.toString(Charsets.UTF_8)) }
+
+    /** Réponse brute (photos). */
+    suspend fun raw(url: String, method: String = "POST", body: JSONObject? = null, bearer: String? = null, timeoutMs: Int = 25_000): Raw =
         withContext(Dispatchers.IO) {
             var target = url
             // Suit les redirections en conservant la méthode et le corps (http → https, sans www → www…).
@@ -46,12 +51,12 @@ object Http {
                     }
                     val code = c.responseCode
                     if (code in 300..399) {
-                        val loc = c.getHeaderField("Location") ?: return@withContext Resp(code, "")
+                        val loc = c.getHeaderField("Location") ?: return@withContext Raw(code, ByteArray(0))
                         target = URL(URL(target), loc).toString()
                         return@repeat
                     }
                     val stream = if (code >= 400) c.errorStream else c.inputStream
-                    return@withContext Resp(code, stream?.bufferedReader()?.use { it.readText() } ?: "")
+                    return@withContext Raw(code, stream?.use { it.readBytes() } ?: ByteArray(0))
                 } finally {
                     c.disconnect()
                 }

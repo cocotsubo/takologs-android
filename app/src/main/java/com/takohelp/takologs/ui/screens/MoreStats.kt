@@ -65,6 +65,7 @@ fun MoreScreen(nav: NavHostController, outer: PaddingValues) {
         Triple("💊", tl("Ma pharmacie", "My pharmacy"), "pharmacy"),
         Triple("🌱", tl("Sevrage et objectifs", "Quitting & goals"), "sevrage"),
         Triple("⏳", tl("Tolérance", "Tolerance"), "tolerance"),
+        Triple("👥", tl("Sessions à plusieurs", "Shared sessions"), "sharedhub?code="),
         Triple("🏆", tl("Trophées", "Trophies"), "trophies"),
         Triple("🆘", tl("Urgences et ressources", "Emergency & resources"), "resources"),
         Triple("👤", tl("Compte et synchronisation", "Account & sync"), "account"),

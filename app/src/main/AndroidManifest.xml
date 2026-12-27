@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Vocaux de TakoApp : demandé au premier enregistrement seulement. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:name=".TakoApp"
@@ -115,6 +119,7 @@
         </activity-alias>
 
         <receiver android:name=".notify.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".notify.ChatPollReceiver" android:exported="false" />
         <receiver android:name=".notify.BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

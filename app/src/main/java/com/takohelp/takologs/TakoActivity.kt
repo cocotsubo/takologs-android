@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
+import com.takohelp.takologs.notify.ChatAlerts
 import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.notify.Reminders
 import com.takohelp.takologs.ui.TakoRoot
@@ -37,7 +38,7 @@ class TakoActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // Comme sur iPhone : le journal est synchronisé à l'ouverture de l'app (si un compte est connecté).
-        (application as TakoApp).scheduleAutoSync()
+        (application as TakoApp).run { scheduleAutoSync(); ChatAlerts.start(this) }
     }
 
     override fun onPause() {
@@ -47,7 +48,7 @@ class TakoActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        (application as TakoApp).syncPendingChanges()
+        (application as TakoApp).run { syncPendingChanges(); ChatAlerts.stop(this) }
     }
 
     fun askNotificationPermission() {

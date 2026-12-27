@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
 /** Action proposée par TakoAI : jamais exécutée sans confirmation. */
 private data class PendingAction(val label: String, val run: () -> String)
 
-private val history = mutableStateListOf<ChatTurn>()
+internal val aiHistory = mutableStateListOf<ChatTurn>()
 private val actionLog = mutableStateListOf<String>()
 
 @Composable
@@ -70,7 +70,7 @@ fun ChatScreen(nav: NavHostController, outer: PaddingValues) {
     var pending by remember { mutableStateOf<PendingAction?>(null) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    LaunchedEffect(history.size, pending) { if (history.isNotEmpty()) listState.animateScrollToItem(history.size + 1) }
+    LaunchedEffect(aiHistory.size, pending) { if (aiHistory.isNotEmpty()) listState.animateScrollToItem(aiHistory.size + 1) }
 
     fun digest(): String {
         if (!settings.aiJournalConsent) return tl("L’utilisateur n’a pas autorisé l’accès à son journal : ne fais aucune supposition sur ses données.", "The user did not allow access to their journal: make no assumption about their data.")
@@ -108,7 +108,7 @@ fun ChatScreen(nav: NavHostController, outer: PaddingValues) {
             return true
         }
         if (t.startsWith("supprime") || t.startsWith("delete") || t.startsWith("efface")) {
-            history.add(ChatTurn(role = "assistant", content = tl("Je ne supprime rien moi-même : ouvre la session concernée et utilise « Supprimer », avec confirmation.", "I don’t delete anything myself: open the session and use “Delete”, with confirmation.")))
+            aiHistory.add(ChatTurn(role = "assistant", content = tl("Je ne supprime rien moi-même : ouvre la session concernée et utilise « Supprimer », avec confirmation.", "I don’t delete anything myself: open the session and use “Delete”, with confirmation.")))
             return true
         }
         Regex("^(ouvre|open|va sur|go to|montre|show)\\s+(?:la |le |les |l'|the )?(.+)$").find(t)?.let { m ->
@@ -136,14 +136,14 @@ fun ChatScreen(nav: NavHostController, outer: PaddingValues) {
         val text = input.trim()
         if (text.isEmpty() || busy) return
         input = ""
-        history.add(ChatTurn(role = "user", content = text))
+        aiHistory.add(ChatTurn(role = "user", content = text))
         app.trophies.event(TrophyEvent.ASK_AI)
         if (localCommand(text)) return
         busy = true
         scope.launch {
-            val answer = runCatching { AIService.reply(app.account.baseUrl(), history.toList(), digest()) }
+            val answer = runCatching { AIService.reply(app.account.baseUrl(), aiHistory.toList(), digest()) }
                 .getOrElse { tl("TakoAI ne répond pas pour l’instant (connexion ou serveur). Réessaie plus tard. En cas d’urgence : 15 / 112.", "TakoAI isn’t answering right now (connection or server). Try again later. In an emergency call 112.") }
-            history.add(ChatTurn(role = "assistant", content = answer))
+            aiHistory.add(ChatTurn(role = "assistant", content = answer))
             busy = false
         }
     }
@@ -166,7 +166,7 @@ fun ChatScreen(nav: NavHostController, outer: PaddingValues) {
                     }
                 }
             }
-            items(history, key = { it.id }) { t ->
+            items(aiHistory, key = { it.id }) { t ->
                 val mine = t.role == "user"
                 Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
                     Text(
@@ -183,9 +183,9 @@ fun ChatScreen(nav: NavHostController, outer: PaddingValues) {
                             Button(onClick = {
                                 val msg = a.run(); pending = null
                                 actionLog.add("${L10n.time(System.currentTimeMillis())} · $msg")
-                                history.add(ChatTurn(role = "assistant", content = msg))
+                                aiHistory.add(ChatTurn(role = "assistant", content = msg))
                             }) { Text(tl("Confirmer", "Confirm")) }
-                            FilledTonalButton(onClick = { pending = null; history.add(ChatTurn(role = "assistant", content = tl("D’accord, je ne fais rien.", "OK, I won’t do anything."))) }) { Text(tl("Annuler", "Cancel")) }
+                            FilledTonalButton(onClick = { pending = null; aiHistory.add(ChatTurn(role = "assistant", content = tl("D’accord, je ne fais rien.", "OK, I won’t do anything."))) }) { Text(tl("Annuler", "Cancel")) }
                         }
                     }
                 }

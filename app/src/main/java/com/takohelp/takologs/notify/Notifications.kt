@@ -224,5 +224,6 @@ class BootReceiver : BroadcastReceiver() {
         Reminders.schedulePharmacy(ctx)
         Reminders.scheduleSessionReminders(ctx)
         Notifier.updateSession(ctx)
+        ChatAlerts.schedule(ctx.applicationContext as TakoApp)
     }
 }

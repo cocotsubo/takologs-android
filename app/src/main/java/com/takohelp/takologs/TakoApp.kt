@@ -3,14 +3,20 @@ package com.takohelp.takologs
 import android.app.Application
 import com.takohelp.takologs.core.AccountStore
 import com.takohelp.takologs.core.Catalog
+import com.takohelp.takologs.core.ChatStore
 import com.takohelp.takologs.core.JournalStore
 import com.takohelp.takologs.core.PharmacyStore
 import com.takohelp.takologs.core.Prefs
 import com.takohelp.takologs.core.SevrageStore
+import com.takohelp.takologs.core.SharedStore
+import com.takohelp.takologs.core.SocialApi
+import com.takohelp.takologs.core.SocialStore
 import com.takohelp.takologs.core.Trophies
 import com.takohelp.takologs.core.TrophyEvent
+import com.takohelp.takologs.notify.ChatAlerts
 import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.notify.Reminders
+import com.takohelp.takologs.ui.Wallpapers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,8 +35,13 @@ class TakoApp : Application() {
     lateinit var sevrage: SevrageStore; private set
     lateinit var account: AccountStore; private set
     lateinit var trophies: Trophies; private set
+    lateinit var socialApi: SocialApi; private set
+    lateinit var social: SocialStore; private set
+    lateinit var chat: ChatStore; private set
+    lateinit var shared: SharedStore; private set
+    val wallpapers by lazy { Wallpapers(this) }
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var autoSyncJob: Job? = null
 
     override fun onCreate() {
@@ -44,10 +55,17 @@ class TakoApp : Application() {
         sevrage = SevrageStore(this)
         account = AccountStore(prefs)
         trophies = Trophies(this)
+        socialApi = SocialApi(prefs, account)
+        social = SocialStore(this, socialApi, trophies)
+        chat = ChatStore(this, prefs, socialApi, trophies)
+        shared = SharedStore(this, socialApi, journal, trophies, appScope)
+        trophies.onUnlock = { appScope.launch { social.syncTrophies() } }
+        ChatAlerts.connect(this)
         Notifier.createChannels(this)
         journal.onChange = { fromSync ->
             Notifier.updateSession(this)
             Reminders.scheduleSessionReminders(this)
+            shared.journalChanged()
             if (!fromSync) scheduleAutoSync(delayMs = 20_000)
         }
         pharmacy.onChange = { Reminders.schedulePharmacy(this) }

@@ -1,0 +1,170 @@
+package com.takohelp.takologs.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.takohelp.takologs.core.ChatCrypto
+import com.takohelp.takologs.core.FakePhone
+import com.takohelp.takologs.core.FakeSocial
+import com.takohelp.takologs.core.SessionCard
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+
+/** TakoApp à l'écran, contre un serveur local : activation, discussion, contacts, profil, sessions partagées. */
+@RunWith(AndroidJUnit4::class)
+class TakoAppTest : DemoTest() {
+    private lateinit var server: FakeSocial
+    private lateinit var lea: FakePhone
+
+    @Before fun people() {
+        server = FakeSocial()
+        fun add(id: String, pseudo: String, name: String, vararg t: String) { server.members[id] = FakeSocial.Member(id, pseudo, name, trophies = t.toList()) }
+        add("moi", "alex.75", "Alex"); add("lea", "lea_h2o", "Léa", "first-step", "off-7", "harm-reduction", "friend"); add("sam", "sam", "Sam", "notes"); add("noe", "noe.b", "Noé"); add("ines", "ines", "Inès")
+        server.befriend("lea", "moi"); server.befriend("moi", "sam"); server.links["noe" to "moi"] = false; server.links["moi" to "ines"] = false
+        server.members["lea"]!!.run { photo = picture(200, 200, 0xFFFFB199.toInt(), 0xFFB0305A.toInt()); photoAt = 5 }
+        lea = FakePhone(server, "lea").apply { publish() }
+        FakePhone(server, "sam").publish()
+        FakeSocial.signIn(app, server, "moi")
+        // Le compte est lu à la création du magasin : on le relit pour ce test.
+        app.account.javaClass.getDeclaredField("_user").apply { isAccessible = true }.let { f ->
+            @Suppress("UNCHECKED_CAST") (f.get(app.account) as kotlinx.coroutines.flow.MutableStateFlow<com.takohelp.takologs.core.AccountUser?>).value = com.takohelp.takologs.core.AccountUser("moi", "test@example.test", "Alex")
+        }
+        app.chat.bind(); app.shared.bind()
+    }
+    @After fun stop() = server.stop()
+
+    private fun picture(w: Int, h: Int, a: Int, b: Int): ByteArray {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), a, b, Shader.TileMode.CLAMP) })
+        return ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+    }
+    /** Laisse arriver les réponses du serveur local et les images. */
+    private fun settle(ms: Long = 500) { repeat(4) { Thread.sleep(ms / 4); compose.mainClock.advanceTimeBy(300); compose.waitForIdle() } }
+    private fun until(what: () -> Boolean) { val end = System.currentTimeMillis() + 8_000; while (!what() && System.currentTimeMillis() < end) settle(80); assertTrue(what()) }
+    private fun conversation() {
+        runBlocking { app.social.refresh(); app.chat.enable() }
+        val now = System.currentTimeMillis() / 1000
+        val me = ChatCrypto.conversationKey(ChatCrypto.unb64(app.prefs.chatKey!!), server.members["lea"]!!.pubkey)
+        fun mine(text: String, at: Long) = server.put("moi", "lea", "text", "", ChatCrypto.seal(text.toByteArray(), me), at)
+        lea.send("moi", "Bien rentrée hier, merci d’avoir attendu avec moi 💛", at = now - 86_400)
+        val m = mine("Avec plaisir ! Pense à dormir un peu.", now - 86_000).also { it.readAt = now - 85_000 }
+        lea.send("moi", """{"t":${m.id},"e":"❤️"}""", "reaction", at = now - 85_900)
+        lea.send("moi", picture(400, 300, 0xFF6BC6FF.toInt(), 0xFF17694A.toInt()), "photo", "photo.jpg", now - 900)
+        lea.send("moi", ByteArray(3000), "voice", "vocal-37.m4a", now - 800)
+        val card = SessionCard("Soirée chez Sam", now * 1000 - 5_400_000, now * 1000 - 1_800_000, listOf(SessionCard.Item("Alcool", 2.0, "verre", "Orale", now * 1000 - 5_400_000, now * 1000 - 2_700_000), SessionCard.Item("Caféine", 80.0, "mg", "Orale", now * 1000 - 1_800_000)))
+        server.put("moi", "lea", "session", "", ChatCrypto.seal(card.toJson().toByteArray(), me), now - 600)
+        lea.send("moi", ByteArray(84_000), "file", "analyse-labo.pdf", now - 500)
+        lea.send("moi", "Tu as bu de l’eau ?", at = now - 60); lea.send("moi", "On fait un point à 23 h", at = now - 50)
+    }
+
+    @Test fun activationIsExplicit() = launch { sc ->
+        open(sc, "messages"); settle()
+        shot("70-takoapp-activation")
+        assertEquals("", server.members["moi"]!!.pubkey)
+        tap("Activer TakoApp", scroll = true)
+        compose.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/71-takoapp-avertissement.png")
+        assertEquals("", server.members["moi"]!!.pubkey)
+        compose.onAllNodesWithText("Activer").onLast().performClick()
+        until { app.chat.enabled.value }
+        assertEquals(app.chat.myPublicKey, server.members["moi"]!!.pubkey)
+    }
+
+    @Test fun conversationScreens() {
+        conversation()
+        launch { sc ->
+            open(sc, "messages"); settle(1200); shot("72-takoapp-liste")
+            open(sc, "messages?user=lea"); settle(1500); shot("73-discussion")
+            compose.onNode(hasContentDescription("Écrire un message")).performTextInput("Oui, deux verres ! Et toi ?")
+            settle(); compose.onNodeWithContentDescription("Envoyer").performClick()
+            until { server.messages.last().sender == "moi" && server.messages.last().kind == "text" }
+            assertEquals("Oui, deux verres ! Et toi ?", lea.read(server.messages.last()))
+            until { compose.onAllNodesWithText("Oui, deux verres", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodesWithText("On fait un point", substring = true).onFirst().performTouchInput { longClick() }
+            settle(); shot("74-message-actions")
+            compose.onAllNodesWithText("👍").onFirst().performClick()
+            until { server.messages.last().kind == "reaction" }
+            settle(1200); shot("75-discussion-reaction")
+            open(sc, "contacts"); settle(); shot("76-contacts")
+            open(sc, "profile"); settle(); shot("77-profil")
+        }
+    }
+
+    @Test fun conversationFollowsThemesAndWallpapers() {
+        conversation()
+        runBlocking { app.chat.refresh("lea", force = true) }
+        for (t in listOf("retro", "leopard", "encyclo", "archives", "futur")) assertTrue(t, FantasyTheme.find(t) != null)
+        launch { sc ->
+            for (t in listOf("retro", "leopard", "encyclo", "archives", "futur")) {
+                app.prefs.update { it.copy(fantasy = t) }
+                open(sc, "messages?user=lea"); settle(700); shot("78-discussion-$t")
+                sc.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle(200)
+            }
+            app.prefs.update { it.copy(fantasy = "", appearance = "dark") }
+            app.wallpapers.set("aurore", null)
+            open(sc, "messages?user=lea"); settle(700); shot("78-discussion-sombre-aurore")
+        }
+    }
+
+    @Test fun sharedSessionScreens() {
+        server.shared["ABCD-1234"] = FakeSocial.Shared("ABCD-1234", "Festival", "lea").apply {
+            members["lea"] = "Léa"; members["moi"] = "Alex"
+            val t = System.currentTimeMillis()
+            doses["lea"] = JSONArray().put(JSONObject().put("substanceName", "MDMA").put("dose", 80).put("doseUnit", "mg").put("route", "Orale").put("ingestionTime", com.takohelp.takologs.core.ISO.string(t - 3_600_000)))
+            notes += JSONObject().put("pseudo", "Léa").put("text", "On est près de la scène, on fait une pause eau").put("time", com.takohelp.takologs.core.ISO.string(t - 600_000))
+        }
+        conversation()
+        val exp = app.journal.experiences.first().id
+        launch { sc ->
+            open(sc, "shared?code=ABCD-1234"); settle(1000); shot("80-session-partagee")
+            compose.onNodeWithContentDescription("Me prévenir de chaque prise").performClick()
+            until { "ABCD-1234" in app.shared.watching.value }
+            compose.onNodeWithContentDescription("Inviter").performClick(); settle(); shot("81-invitation")
+            open(sc, "session/$exp"); settle()
+            compose.onNodeWithContentDescription("Partager").performClick(); settle()
+            compose.onAllNodesWithText("Envoyer sur TakoApp").onFirst().performClick(); settle(800); shot("82-envoyer-session")
+            tap("@sam", scroll = true); tap("Envoyer (1)", scroll = true)
+            until { server.messages.last().let { it.kind == "session" && it.recipient == "sam" } }
+            open(sc, "messages?user=lea"); settle(1000); shot("83-discussion-en-session")
+        }
+        runBlocking { app.shared.share(app.journal.experience(exp)!!, "ABCD-1234", includeDoses = false, auto = true) }
+        val rows = server.shared["ABCD-1234"]!!.doses["moi"]!!
+        assertEquals(2, rows.length()); assertFalse(rows.toString().contains("dose"))
+    }
+
+    @Test fun wallpaperScreen() = launch { sc ->
+        sc.onActivity { }
+        open(sc, "messages"); settle()
+        compose.onNodeWithContentDescription("Fond des discussions").performClick(); settle(); shot("84-fonds")
+        tap("Océan", scroll = true)
+        assertEquals("ocean", app.wallpapers.choice(null)); assertEquals("ocean", app.wallpapers.choice("lea"))
+        app.wallpapers.set("tako", "lea")
+        assertEquals("ocean", app.wallpapers.choice(null)); assertEquals("tako", app.wallpapers.choice("lea"))
+        app.wallpapers.reset("lea"); assertEquals("ocean", app.wallpapers.choice("lea"))
+    }
+}

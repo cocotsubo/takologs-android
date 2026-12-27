@@ -18,6 +18,8 @@ data class Settings(
     val fantasy: String = "",
     /** Icône de l'app assortie au thème complet. */
     val themeIcon: Boolean = false,
+    /** Notifications sans nom ni texte (messages, sessions suivies). */
+    val hideNotifications: Boolean = false,
     /** "system", "light", "dark" */
     val appearance: String = "system",
     val sessionGapHours: Double = 12.0,
@@ -67,6 +69,7 @@ class Prefs(context: Context) {
         hue = sp.getFloat("hue", 36f),
         fantasy = sp.getString("fantasy", "") ?: "",
         themeIcon = sp.getBoolean("themeIcon", false),
+        hideNotifications = sp.getBoolean("hideNotifications", false),
         appearance = sp.getString("appearance", "system") ?: "system",
         sessionGapHours = sp.getFloat("sessionGapHours", 12f).toDouble(),
         curveSubstanceColors = sp.getBoolean("curveSubstanceColors", true),
@@ -86,7 +89,7 @@ class Prefs(context: Context) {
         _settings.value = s
         sp.edit()
             .putString("name", s.name).putBoolean("onboarded", s.onboarded).putFloat("hue", s.hue)
-            .putString("fantasy", s.fantasy).putBoolean("themeIcon", s.themeIcon)
+            .putString("fantasy", s.fantasy).putBoolean("themeIcon", s.themeIcon).putBoolean("hideNotifications", s.hideNotifications)
             .putString("appearance", s.appearance).putFloat("sessionGapHours", s.sessionGapHours.toFloat())
             .putBoolean("curveSubstanceColors", s.curveSubstanceColors).putBoolean("aiJournalConsent", s.aiJournalConsent)
             .putBoolean("ongoingNotification", s.ongoingNotification).putInt("noteReminderMinutes", s.noteReminderMinutes)
@@ -154,6 +157,10 @@ class Prefs(context: Context) {
     var token: String?
         get() = secure.getString("token", null)
         set(v) { secure.edit().apply { if (v == null) remove("token") else putString("token", v) }.apply() }
+    /** Clé privée X25519 des messages TakoApp (base64) : elle ne quitte jamais ce téléphone. */
+    var chatKey: String?
+        get() = secure.getString("chat-private-key", null)
+        set(v) { secure.edit().putString("chat-private-key", v).apply() }
     var accountJson: String?
         get() = sp.getString("account", null)
         set(v) { sp.edit().apply { if (v == null) remove("account") else putString("account", v) }.apply() }

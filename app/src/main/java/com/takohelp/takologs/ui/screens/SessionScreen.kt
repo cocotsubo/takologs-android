@@ -27,6 +27,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -74,6 +77,7 @@ fun SessionScreen(nav: NavHostController, id: String) {
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
     var editing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     var editIngestion by remember { mutableStateOf<Ingestion?>(null) }
 
     if (exp == null) {
@@ -90,10 +94,17 @@ fun SessionScreen(nav: NavHostController, id: String) {
             IconButton(onClick = { save(exp.copy(favorite = !exp.favorite)) }) {
                 Icon(if (exp.favorite) Icons.Default.Star else Icons.Default.StarBorder, tl("Favori", "Favourite"), tint = if (exp.favorite) p.warn else p.foreground)
             }
-            IconButton(onClick = {
-                val text = shareText(exp)
-                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
-            }) { Icon(Icons.Default.Share, tl("Partager", "Share")) }
+            Box {
+                IconButton(onClick = { sharing = true }) { Icon(Icons.Default.Share, tl("Partager", "Share")) }
+                DropdownMenu(sharing, { sharing = false }) {
+                    DropdownMenuItem({ Text(tl("Envoyer sur TakoApp", "Send on TakoApp")) }, { sharing = false; nav.navigate("sendsession/${exp.id}") })
+                    DropdownMenuItem({ Text(tl("Partager à plusieurs, en direct", "Share together, live")) }, { sharing = false; nav.navigate("sharelive/${exp.id}?code=") })
+                    DropdownMenuItem({ Text(tl("Partager en texte", "Share as text")) }, {
+                        sharing = false
+                        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText(exp)), null))
+                    })
+                }
+            }
             IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, tl("Modifier", "Edit")) }
         },
     ) { m ->
