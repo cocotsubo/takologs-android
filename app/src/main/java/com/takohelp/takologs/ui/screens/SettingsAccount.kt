@@ -164,6 +164,7 @@ fun AccountScreen(nav: NavHostController) {
     val p = LocalPalette.current
     val user by app.account.user.collectAsState()
     val status by app.account.status.collectAsState()
+    val summary by app.account.summary.collectAsState()
     val s by app.prefs.settings.collectAsState()
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
@@ -196,6 +197,13 @@ fun AccountScreen(nav: NavHostController) {
                         (status ?: "") + (if (s.lastSync > 0) "\n" + tl("Dernière synchro : ", "Last sync: ") + L10n.dateTime(s.lastSync) else ""),
                         style = MaterialTheme.typography.bodySmall, color = p.secondary,
                     )
+                    summary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = p.secondary) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tl("Synchronisation automatique", "Automatic sync"), Modifier.weight(1f), color = p.foreground)
+                        Switch(s.autoSync, { v -> app.prefs.update { it.copy(autoSync = v) } })
+                    }
+                    Text(tl("À l’ouverture de l’app et peu après chaque modification.", "When the app opens and shortly after each change."),
+                        style = MaterialTheme.typography.labelSmall, color = p.secondary)
                     Button(onClick = { run { app.account.sync(app.journal) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(tl("Synchroniser maintenant", "Sync now")) }
                     TextButton(onClick = { run { app.account.logout() } }) { Text(tl("Se déconnecter", "Sign out"), color = p.danger) }
                 }

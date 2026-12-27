@@ -46,6 +46,7 @@ import com.takohelp.takologs.core.CurveMath
 import com.takohelp.takologs.core.Experience
 import com.takohelp.takologs.core.Ingestion
 import com.takohelp.takologs.core.L10n
+import com.takohelp.takologs.core.Shulgin
 import com.takohelp.takologs.core.ShulginPoint
 import com.takohelp.takologs.core.fmtDuration
 import com.takohelp.takologs.core.tl
@@ -60,8 +61,6 @@ import com.takohelp.takologs.ui.TakoCard
 import com.takohelp.takologs.ui.TakoChip
 import com.takohelp.takologs.ui.TakoScreen
 import kotlinx.coroutines.delay
-
-private val shulginLevels = listOf("-", "±", "+", "++", "+++", "++++")
 
 @Composable
 fun SessionScreen(nav: NavHostController, id: String) {
@@ -177,14 +176,14 @@ fun SessionScreen(nav: NavHostController, id: String) {
                 TakoCard {
                     Text(tl("Échelle de Shulgin (ressenti)", "Shulgin scale (felt)"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
                     ChipFlow {
-                        shulginLevels.forEach { l ->
-                            TakoChip(l, exp.shulgin == l) {
-                                save(exp.copy(shulgin = l, shulginLog = exp.shulginLog + ShulginPoint(System.currentTimeMillis(), l)))
+                        Shulgin.levels.forEach { (code, symbol) ->
+                            TakoChip(symbol, exp.shulgin == code) {
+                                save(exp.copy(shulgin = code, shulginLog = exp.shulginLog + ShulginPoint(System.currentTimeMillis(), code)))
                             }
                         }
                     }
                     if (exp.shulginLog.isNotEmpty()) {
-                        Text(exp.shulginLog.takeLast(6).joinToString("  ·  ") { "${L10n.time(it.time)} ${it.level}" }, style = MaterialTheme.typography.bodySmall, color = p.secondary)
+                        Text(exp.shulginLog.takeLast(6).joinToString("  ·  ") { "${L10n.time(it.time)} ${it.symbol}" }, style = MaterialTheme.typography.bodySmall, color = p.secondary)
                     }
                     Text(tl("Ton ressenti, noté par toi : ce n’est jamais un objectif ni une recommandation de dose.", "Your own rating: never a goal or a dose recommendation."),
                         style = MaterialTheme.typography.labelSmall, color = p.secondary)
@@ -196,7 +195,7 @@ fun SessionScreen(nav: NavHostController, id: String) {
                     Text(tl("Chronologie", "Timeline"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
                     val events = exp.ingestions.map { it.ingestionTime to "${emojiOf(it)} ${nameOf(it)} · ${doseText(it)}" } +
                         exp.timedNotes.map { it.time to "📝 " + it.text } +
-                        exp.shulginLog.map { it.time to "📈 Shulgin ${it.level}" }
+                        exp.shulginLog.map { it.time to "📈 Shulgin ${it.symbol}" }
                     if (events.isEmpty()) Text(tl("Rien pour l’instant.", "Nothing yet."), color = p.secondary)
                     events.sortedBy { it.first }.forEach { (t, label) ->
                         Row {

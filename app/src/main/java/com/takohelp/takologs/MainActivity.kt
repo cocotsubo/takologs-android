@@ -34,9 +34,20 @@ class MainActivity : ComponentActivity() {
         intent.dataString?.let { pendingLink.value = it }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Comme sur iPhone : le journal est synchronisé à l'ouverture de l'app (si un compte est connecté).
+        (application as TakoApp).scheduleAutoSync()
+    }
+
     override fun onPause() {
         super.onPause()
         (application as TakoApp).journal.flush()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        (application as TakoApp).syncPendingChanges()
     }
 
     fun askNotificationPermission() {

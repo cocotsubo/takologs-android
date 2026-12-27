@@ -1,15 +1,21 @@
 package com.takohelp.takologs.core
 
+import com.takohelp.takologs.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
+import java.net.UnknownHostException
 
 // Même serveur que l'app iOS et le site : auth-api.php (compte), journal-api.php (synchro), ai-send.php (TakoAI).
 
@@ -30,7 +36,7 @@ object Http {
                     readTimeout = timeoutMs
                     setRequestProperty("Accept", "application/json")
                     setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("User-Agent", "TakoLogs-Android/50.0")
+                    setRequestProperty("User-Agent", "TakoLogs-Android/${BuildConfig.VERSION_NAME}")
                     bearer?.let { setRequestProperty("Authorization", "Bearer $it") }
                 }
                 try {
@@ -64,6 +70,8 @@ class AccountStore(private val prefs: Prefs) {
 
     companion object {
         const val DEFAULT_URL = "https://www.takologs.com"
+        /** Un journal complet peut dépasser 1 Mo : on laisse 2 minutes à chaque échange de synchro. */
+        const val SYNC_TIMEOUT_MS = 120_000
         val candidates = listOf("https://www.takologs.com", "https://takologs.com", "https://takohelp.com", "https://www.takohelp.com")
 
         fun message(code: String): String = when (code) {
@@ -172,29 +180,89 @@ class AccountStore(private val prefs: Prefs) {
         runCatching { parseUser(JSONObject(r.body)) }.getOrNull()?.let { _user.value = it }
     }
 
-    /** Récupère le journal serveur, le fusionne avec le local puis renvoie le résultat fusionné. */
-    suspend fun sync(journal: JournalStore): Boolean {
-        val t = prefs.token ?: return false
+    private val syncMutex = Mutex()
+
+    private val _syncing = MutableStateFlow(false)
+    val syncing: StateFlow<Boolean> = _syncing
+
+    /** Résumé affiché sous « Dernière synchro » (ce téléphone / serveur). */
+    private val _summary = MutableStateFlow<String?>(null)
+    val summary: StateFlow<String?> = _summary
+
+    val canAutoSync: Boolean get() = isSignedIn && prefs.settings.value.autoSync
+
+    /** Synchro automatique : le rythme (délai, espacement) est géré par `TakoApp.scheduleAutoSync`. */
+    suspend fun autoSync(journal: JournalStore): Boolean = canAutoSync && sync(journal)
+
+    /**
+     * Récupère le journal du serveur, le fusionne avec celui du téléphone, puis renvoie le résultat si ce téléphone
+     * apporte quelque chose. Un journal complet pèse plus d'1 Mo : délais longs, JSON traité hors du fil principal,
+     * et tous les champs d'une version plus récente de l'app (iPhone, site) sont conservés.
+     */
+    suspend fun sync(journal: JournalStore): Boolean = syncMutex.withLock {
+        val t = prefs.token ?: return@withLock false
+        _syncing.value = true
         _status.value = tl("Synchronisation…", "Syncing…")
-        return try {
-            val r = Http.request("${baseUrl()}/journal-api.php", "GET", bearer = t)
-            if (r.status == 401) { logout(); _status.value = tl("Session expirée : reconnecte-toi.", "Session expired: sign in again."); return false }
-            val remote = runCatching { JSONObject(r.body).optJSONObject("journal") }.getOrNull()
-            if (remote != null && remote.length() > 0) {
-                val last = prefs.settings.value.lastSync.takeIf { it > 0 }
-                journal.replaceAll(mergeJournals(journal.db.value, JournalDB.from(remote), last))
+        try {
+            withContext(Dispatchers.Default) {
+                val r = Http.request("${baseUrl()}/journal-api.php", "GET", bearer = t, timeoutMs = SYNC_TIMEOUT_MS)
+                if (r.status == 401) return@withContext refused(t)
+                if (r.status !in 200..299) throw IOException("HTTP ${r.status}")
+                // Réponse illisible = échec : on n'envoie surtout pas un journal partiel par-dessus.
+                val remoteJson = JSONObject(r.body).optJSONObject("journal") ?: JSONObject()
+                val remote = JournalDB.from(remoteJson)
+
+                // Tout ce qui est modifié après cet instant repartira à la synchro suivante.
+                val snapshotAt = System.currentTimeMillis()
+                val revision = journal.revision
+                val merge = journal.mergeFromServer(remote, prefs.settings.value.lastSync.takeIf { it > 0 })
+                journal.flush()
+
+                var serverSessions = remote.experiences.size
+                if (merge.localContributed) {
+                    val body = JSONObject().put("token", t).put("journal", merge.db.toJson()).put("updatedAt", snapshotAt / 1000)
+                    val r2 = Http.request("${baseUrl()}/journal-api.php", body = body, bearer = t, timeoutMs = SYNC_TIMEOUT_MS)
+                    if (r2.status !in 200..299) throw IOException("HTTP ${r2.status}")
+                    serverSessions = JSONObject(r2.body).optJSONObject("journal")?.optJSONArray("experiences")?.length() ?: merge.db.experiences.size
+                }
+                journal.markSynced(revision)
+                prefs.update { it.copy(lastSync = snapshotAt) }
+                val here = merge.db.experiences.size
+                val doses = merge.db.experiences.sumOf { it.ingestions.size }
+                _summary.value = tl("$here sessions et $doses prises sur ce téléphone · $serverSessions sessions sur le serveur",
+                    "$here sessions and $doses doses on this phone · $serverSessions sessions on the server")
+                _status.value = tl("Synchronisé", "Synced")
+                true
             }
-            journal.flush()
-            val body = JSONObject().put("token", t).put("journal", journal.db.value.toJson()).put("updatedAt", System.currentTimeMillis() / 1000)
-            val r2 = Http.request("${baseUrl()}/journal-api.php", body = body, bearer = t)
-            if (r2.status !in 200..299) throw IOException("HTTP ${r2.status}")
-            prefs.update { it.copy(lastSync = System.currentTimeMillis()) }
-            _status.value = tl("Synchronisé", "Synced")
-            true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            _status.value = tl("Échec de la synchronisation (hors ligne ?). Tes données restent sur le téléphone.", "Sync failed (offline?). Your data stays on the phone.")
+            val why = when {
+                e is SocketTimeoutException -> tl("délai dépassé", "timed out")
+                e is UnknownHostException -> tl("pas de connexion", "no connection")
+                e.message?.startsWith("HTTP") == true -> e.message
+                else -> null
+            }
+            _status.value = tl("Échec de la synchronisation", "Sync failed") + (why?.let { " ($it)" } ?: "") +
+                tl(". Tes données restent sur le téléphone.", ". Your data stays on the phone.")
             false
+        } finally {
+            _syncing.value = false
         }
+    }
+
+    /** Synchro refusée (401) : on ne déconnecte que si le serveur des comptes confirme que la session a expiré. */
+    private suspend fun refused(token: String): Boolean {
+        val check = runCatching {
+            Http.request("${baseUrl()}/auth-api.php?action=session&token=" + URLEncoder.encode(token, "UTF-8"), "GET").status
+        }.getOrNull()
+        if (check == 401) {
+            logout()
+            _status.value = tl("Session expirée : reconnecte-toi. Ton journal reste sur le téléphone.", "Session expired: sign in again. Your journal stays on the phone.")
+        } else {
+            _status.value = tl("Synchro indisponible pour l’instant (ton compte reste connecté).", "Sync unavailable for now (you stay signed in).")
+        }
+        return false
     }
 }
 

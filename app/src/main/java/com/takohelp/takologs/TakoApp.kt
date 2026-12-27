@@ -9,6 +9,14 @@ import com.takohelp.takologs.core.Prefs
 import com.takohelp.takologs.core.SevrageStore
 import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.notify.Reminders
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Point d'entrée : une seule instance de chaque magasin de données (source de vérité commune). */
 class TakoApp : Application() {
@@ -18,6 +26,9 @@ class TakoApp : Application() {
     lateinit var pharmacy: PharmacyStore; private set
     lateinit var sevrage: SevrageStore; private set
     lateinit var account: AccountStore; private set
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var autoSyncJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -30,12 +41,35 @@ class TakoApp : Application() {
         sevrage = SevrageStore(this)
         account = AccountStore(prefs)
         Notifier.createChannels(this)
-        journal.onChange = {
+        journal.onChange = { fromSync ->
             Notifier.updateSession(this)
             Reminders.scheduleSessionReminders(this)
+            if (!fromSync) scheduleAutoSync(delayMs = 20_000)
         }
         pharmacy.onChange = { Reminders.schedulePharmacy(this) }
     }
+
+    private var lastAutoSyncAt = 0L
+
+    /**
+     * Synchronise le journal (compte connecté + réglage actif). Les modifications rapprochées sont regroupées en une
+     * seule synchro, et deux synchros automatiques restent espacées de `minGapMs` (un journal complet pèse plus d'1 Mo).
+     */
+    @Synchronized
+    fun scheduleAutoSync(delayMs: Long = 0, minGapMs: Long = 60_000) {
+        if (!account.canAutoSync) return
+        val wait = maxOf(delayMs, lastAutoSyncAt + minGapMs - System.currentTimeMillis())
+        autoSyncJob?.cancel()
+        autoSyncJob = appScope.launch {
+            if (wait > 0) delay(wait)
+            lastAutoSyncAt = System.currentTimeMillis()
+            // Une nouvelle modification annule l'attente, jamais un échange déjà commencé.
+            withContext(NonCancellable) { account.autoSync(journal) }
+        }
+    }
+
+    /** L'app passe en arrière-plan : les modifications pas encore envoyées partent tout de suite. */
+    fun syncPendingChanges() { if (journal.hasUnsyncedChanges) scheduleAutoSync(minGapMs = 0) }
 
     /** Le catalogue (1,6 Mo de JSON) se charge hors du thread principal ; les écrans l'attendent. */
     fun ensureCatalog() = catalog.load()

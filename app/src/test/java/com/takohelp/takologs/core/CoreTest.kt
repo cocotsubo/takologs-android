@@ -35,90 +35,136 @@ class CoreTest {
     @Test fun roundTripKeepsUnknownMediaAndAttachments() {
         val db = JournalDB.from(JSONObject(iosJournal))
         val again = JournalDB.from(JSONObject(db.toJson().toString()))
-        assertEquals(db.experiences.single().copy(media = again.experiences.single().media, heartRate = again.experiences.single().heartRate,
-            timedNotes = again.experiences.single().timedNotes, tracks = again.experiences.single().tracks), again.experiences.single())
+        assertEquals(db.toJson().toString(), again.toJson().toString())
         val out = db.toJson().getJSONArray("experiences").getJSONObject(0)
         assertEquals("photo", out.getJSONArray("media").getJSONObject(0).getString("kind"))
         assertEquals("a.jpg", out.getJSONArray("timedNotes").getJSONObject(0).getJSONArray("attachments").getJSONObject(0).getString("fileName"))
         assertEquals("2026-12-13T20:30:00.000Z", out.getJSONArray("ingestions").getJSONObject(0).getString("ingestionTime"))
     }
 
+    /** Champs écrits par une version plus récente de l'app iPhone : ils doivent traverser l'app Android sans être effacés. */
+    private val newerJournal = """
+        {"experiences":[{"id":"E2","title":"Intervalle","experienceDate":"2026-12-20T20:00:00.000Z","notes":"","shulginLog":[],"media":[],"tracks":[],"heartRate":[],
+          "timedNotes":[{"id":"N2","time":"2026-12-20T21:00:00.000Z","text":"note","title":"Mon titre","rich":"UlRGRA==","background":"#112233","theme":"leopard","attachments":[]}],
+          "ingestions":[{"id":"I2","substanceName":"Café","route":"Orale","dose":80,"doseUnit":"mg","ingestionTime":"2026-12-20T21:00:00.000Z","endTime":"2026-12-20T21:30:00.000Z","notes":"","future":{"a":[1,2]}}],
+          "newExperienceField":"garde-moi"}],
+         "tolerance":[{"id":"T2","substanceName":"Café","lastTakenDate":"2026-12-20","resetDays":3,"extraTol":true}],
+         "deleted":[],"blocInconnu":{"x":1}}
+    """.trimIndent()
+
+    @Test fun roundTripKeepsFieldsFromNewerVersions() {
+        val out = JournalDB.from(JSONObject(newerJournal)).toJson()
+        val e = out.getJSONArray("experiences").getJSONObject(0)
+        assertEquals("garde-moi", e.getString("newExperienceField"))
+        val ing = e.getJSONArray("ingestions").getJSONObject(0)
+        assertEquals("2026-12-20T21:30:00.000Z", ing.getString("endTime"))
+        assertEquals(2, ing.getJSONObject("future").getJSONArray("a").length())
+        val note = e.getJSONArray("timedNotes").getJSONObject(0)
+        assertEquals("Mon titre", note.getString("title"))
+        assertEquals("UlRGRA==", note.getString("rich"))
+        assertEquals("#112233", note.getString("background"))
+        assertEquals("leopard", note.getString("theme"))
+        assertTrue(out.getJSONArray("tolerance").getJSONObject(0).getBoolean("extraTol"))
+        assertEquals(1, out.getJSONObject("blocInconnu").getInt("x"))
+    }
+
+    @Test fun mergeKeepsRemoteSessionsAndUnknownBlocks() {
+        val remote = JournalDB.from(JSONObject(newerJournal))
+        val local = JournalDB(listOf(Experience(id = "L1", title = "locale", modifiedAt = 1000)))
+        val merged = mergeJournals(local, remote, lastSync = null).db
+        assertEquals(setOf("L1", "E2"), merged.experiences.map { it.id }.toSet())
+        // Le bloc inconnu du serveur survit à la fusion et repart au serveur.
+        assertEquals(1, merged.toJson().getJSONObject("blocInconnu").getInt("x"))
+        // La session récupérée du serveur garde sa prise sur intervalle.
+        val ing = merged.toJson().getJSONArray("experiences").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.first { it.getString("id") == "E2" } }
+            .getJSONArray("ingestions").getJSONObject(0)
+        assertEquals("2026-12-20T21:30:00.000Z", ing.getString("endTime"))
+    }
+
+    /** Un vrai journal complet dépasse 1,5 Mo (≈ 700 sessions, 6 000 prises) : rien ne doit se perdre ni devenir lent. */
+    @Test fun bigJournalSurvivesRoundTrip() {
+        val exps = (0 until 700).joinToString(",") { i ->
+            val ings = (0 until 9).joinToString(",") { j ->
+                """{"id":"I${i}_$j","substanceName":"Substance $j","route":"Orale","dose":${10 + j},"doseUnit":"mg","ingestionTime":"2026-0${1 + i % 9}-1${j % 9}T12:00:00.000Z","notes":"note de prise numéro $j de la session $i avec du texte pour faire du volume","endTime":"2026-0${1 + i % 9}-1${j % 9}T13:00:00.000Z"}"""
+            }
+            """{"id":"E$i","title":"Session $i","experienceDate":"2026-0${1 + i % 9}-10T10:00:00.000Z","notes":"","shulginLog":[],"media":[],"tracks":[],"heartRate":[],"timedNotes":[],"ingestions":[$ings],"flag$i":true}"""
+        }
+        val raw = """{"experiences":[$exps],"tolerance":[],"deleted":[]}"""
+        assertTrue("le jeu d'essai doit dépasser 1,5 Mo", raw.length > 1_500_000)
+        val t0 = System.nanoTime()
+        val db = JournalDB.from(JSONObject(raw))
+        val out = JSONObject(db.toJson().toString())
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertEquals(700, out.getJSONArray("experiences").length())
+        assertEquals(6300, db.experiences.sumOf { it.ingestions.size })
+        assertEquals(6300, db.experiences.count { e -> e.ingestions.all { it.endTime != null } } * 9)
+        assertTrue("trop lent : $ms ms", ms < 15_000)
+    }
+
+    /** Le serveur additionne les prises des deux versions : une prise supprimée ici ne doit pas revenir. */
+    @Test fun deletedIntakeDoesNotComeBack() {
+        val a = Ingestion(id = "I1", substanceName = "Café"); val b = Ingestion(id = "I2", substanceName = "Thé")
+        val local = JournalDB(listOf(Experience(id = "E", ingestions = listOf(a), modifiedAt = 5000)), deleted = listOf("I2"))
+        val server = JournalDB(listOf(Experience(id = "E", ingestions = listOf(a, b), modifiedAt = 5000)))
+        val m = mergeJournals(local, server, lastSync = 6000)
+        assertEquals(listOf("I1"), m.db.experiences.single().ingestions.map { it.id })
+    }
+
+    /** Une prise ajoutée ici et une autre ajoutée sur l'iPhone dans la même session : on garde les deux. */
+    @Test fun intakesFromBothSidesAreKept() {
+        val local = JournalDB(listOf(Experience(id = "E", ingestions = listOf(Ingestion(id = "A", substanceName = "Café")), modifiedAt = 9000)))
+        val server = JournalDB(listOf(Experience(id = "E", ingestions = listOf(Ingestion(id = "B", substanceName = "Thé")), modifiedAt = 8000)))
+        assertEquals(setOf("A", "B"), mergeJournals(local, server, lastSync = 1000).db.experiences.single().ingestions.map { it.id }.toSet())
+    }
+
+    @Test fun nothingToSendWhenServerIsUpToDate() {
+        val db = JournalDB.from(JSONObject(newerJournal))
+        assertTrue(!mergeJournals(db, JournalDB.from(JSONObject(newerJournal)), lastSync = null).localContributed)
+    }
+
+    @Test fun toleranceKeepsOneLinePerSubstanceAndCustomDelay() {
+        val local = JournalDB(tolerance = listOf(ToleranceEntry("local-id", "Café", "2026-12-20", 14)))
+        val server = JournalDB(tolerance = listOf(ToleranceEntry("srv-id", "café", "2026-12-19", 30), ToleranceEntry("dup", "Café", "2026-12-01", 14)))
+        val t = mergeJournals(local, server, null).db.tolerance.single()
+        assertEquals("srv-id", t.id)
+        assertEquals(30, t.resetDays)
+    }
+
+    /** L'iPhone écrit « twoplus », les premières versions Android « ++ » : même niveau des deux côtés. */
+    @Test fun shulginLevelsAreSharedWithIPhone() {
+        val e = Experience.from(JSONObject("""{"id":"E","shulgin":"++","shulginLog":[{"time":"2026-12-20T21:00:00.000Z","level":"twoplus"},{"time":"2026-12-20T22:00:00.000Z","level":"-"}]}"""))
+        assertEquals("twoplus", e.shulgin)
+        assertEquals(listOf("++", "–"), e.shulginLog.map { it.symbol })
+        assertEquals("twoplus", e.toJson().getString("shulgin"))
+    }
+
+    @Test fun readsIntervalMusicAndHeartRate() {
+        val e = Experience.from(JSONObject("""{"id":"E","ingestions":[{"id":"I","substanceName":"Bière","ingestionTime":"2026-12-20T21:00:00.000Z","endTime":"2026-12-20T21:30:00.000Z"}],
+            "tracks":[{"id":"T","provider":"apple","title":"Titre","artist":"Artiste","url":"https://exemple.test"}],
+            "heartRate":[{"time":"2026-12-20T21:10:00.000Z","bpm":92},{"time":"2026-12-20T21:00:00.000Z","bpm":80},{"time":"","bpm":0}]}"""))
+        assertEquals(30 * 60_000L, e.ingestions.single().let { it.endTime!! - it.ingestionTime })
+        assertEquals("Artiste", e.sessionTracks.single().subtitle)
+        assertEquals(listOf(80, 92), e.heartPoints.map { it.bpm })
+        assertEquals("2026-12-20T21:30:00.000Z", e.toJson().getJSONArray("ingestions").getJSONObject(0).getString("endTime"))
+    }
+
     @Test fun mergeKeepsNewestAndDeletions() {
         val base = Experience(id = "A", title = "local", modifiedAt = 2000)
         val remoteNewer = base.copy(title = "remote", modifiedAt = 3000)
-        val merged = mergeJournals(JournalDB(listOf(base)), JournalDB(listOf(remoteNewer, Experience(id = "B"))), lastSync = 1000)
+        val merged = mergeJournals(JournalDB(listOf(base)), JournalDB(listOf(remoteNewer, Experience(id = "B"))), lastSync = 1000).db
         assertEquals("remote", merged.experiences.first { it.id == "A" }.title)
         assertEquals(2, merged.experiences.size)
 
         // Modifiée ici après la dernière synchro et plus récente : on garde la version locale.
         val localNewer = base.copy(title = "edited offline", modifiedAt = 5000)
         val m2 = mergeJournals(JournalDB(listOf(localNewer)), JournalDB(listOf(base.copy(modifiedAt = 4000))), lastSync = 1000)
-        assertEquals("edited offline", m2.experiences.single().title)
+        assertEquals("edited offline", m2.db.experiences.single().title)
+        assertTrue(m2.localContributed)
 
         // Une suppression faite d'un côté ne revient pas.
-        val m3 = mergeJournals(JournalDB(emptyList(), deleted = listOf("A")), JournalDB(listOf(base)), lastSync = 1000)
+        val m3 = mergeJournals(JournalDB(emptyList(), deleted = listOf("A")), JournalDB(listOf(base)), lastSync = 1000).db
         assertTrue(m3.experiences.isEmpty())
         assertEquals(listOf("A"), m3.deleted)
-    }
-
-    // --- Suppression d'une prise ---
-
-    private fun dose(id: String) = Ingestion(id = id, experienceId = "S", substanceName = "Test", ingestionTime = 1000)
-    private fun session(modifiedAt: Long, vararg ids: String) =
-        Experience(id = "S", title = "origine", modifiedAt = modifiedAt, ingestions = ids.map { dose(it) })
-    private fun Experience.doseIds() = ingestions.map { it.id }
-    /** Ce que l'autre appareil reçoit après passage par le JSON du serveur. */
-    private fun viaServer(e: Experience) = JournalDB.from(JSONObject(JournalDB(listOf(e)).toJson().toString()))
-
-    @Test fun deletedDoseStaysDeletedWhenOtherDeviceSyncs() {
-        val deleted = session(2000, "X", "Y").withoutIngestion("X", at = 3000).copy(modifiedAt = 3000)
-        assertEquals(listOf("Y"), deleted.doseIds())
-        assertEquals(listOf(DeletedIngestion("X", 3000)), deleted.deletedIngestions)
-
-        // Autre appareil : copie ancienne non modifiée, avec la prise.
-        val other = mergeJournals(JournalDB(listOf(session(2000, "X", "Y"))), viaServer(deleted), lastSync = 2500).experiences.single()
-        assertEquals(listOf("Y"), other.doseIds())
-        assertEquals(listOf(DeletedIngestion("X", 3000)), other.deletedIngestions)
-
-        // Appareil d'origine : le serveur renvoie encore la prise (ancien serveur ou ancienne app), même date.
-        val back = mergeJournals(JournalDB(listOf(deleted)), viaServer(session(3000, "X", "Y")), lastSync = 4000).experiences.single()
-        assertEquals(listOf("Y"), back.doseIds())
-        assertEquals(1, back.deletedIngestions.size)
-    }
-
-    @Test fun concurrentEditAndDeletionKeepBoth() {
-        val deleted = session(2000, "X", "Y").withoutIngestion("X", at = 3000).copy(modifiedAt = 3000)
-        val edited = session(4000, "X", "Y", "Z").copy(title = "modifiée")
-        for ((local, remote) in listOf(edited to deleted, deleted to edited)) {
-            val m = mergeJournals(JournalDB(listOf(local)), viaServer(remote), lastSync = 2500).experiences.single()
-            assertEquals("modifiée", m.title)
-            assertEquals(listOf("Y", "Z"), m.doseIds())
-            assertEquals(listOf("X"), m.deletedIngestions.map { it.id })
-        }
-        // La suppression est la plus récente : même résultat pour la prise supprimée.
-        val later = deleted.copy(modifiedAt = 5000)
-        val m = mergeJournals(JournalDB(listOf(edited)), viaServer(later), lastSync = 2500).experiences.single()
-        assertEquals(listOf("Y"), m.doseIds())
-    }
-
-    @Test fun journalWithoutDeletionMarkerIsUnchanged() {
-        val old = session(3000, "X", "Y")
-        assertTrue(!old.toJson().has("deletedIngestions"))
-        val m = mergeJournals(JournalDB(listOf(session(2000, "X"))), viaServer(old), lastSync = 2500).experiences.single()
-        assertEquals(listOf("X", "Y"), m.doseIds())
-        assertTrue(m.deletedIngestions.isEmpty())
-    }
-
-    @Test fun deletionMarkerIsScopedToItsSessionAndReadLeniently() {
-        // La même prise dans une autre session (journal importé) n'est pas touchée.
-        val copy = Experience(id = "S2", modifiedAt = 3000, ingestions = listOf(dose("X")))
-        val deleted = session(3000, "X").withoutIngestion("X", at = 3000)
-        val m = mergeJournals(JournalDB(listOf(deleted, copy)), JournalDB(), lastSync = null)
-        assertEquals(listOf("X"), m.experiences.first { it.id == "S2" }.doseIds())
-
-        val e = Experience.from(JSONObject("""{"id":"S","deletedIngestions":["A",{"id":"B","at":"2026-12-23T10:00:00.000Z"},{"at":"x"},null]}"""))
-        assertEquals(listOf("A", "B"), e.deletedIngestions.map { it.id })
-        assertEquals(ISO.parse("2026-12-23T10:00:00Z"), e.deletedIngestions[1].at)
     }
 
     @Test fun curveMatchesIOSModel() {

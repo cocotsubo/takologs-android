@@ -69,6 +69,26 @@ internal fun JSONObject.idString(key: String = "id"): String? = when (val v = op
     else -> null
 }
 
+/**
+ * Champs que cette version de l'app ne connaît pas (ajoutés par l'app iPhone ou le site) : on les garde tels quels
+ * et on les renvoie au serveur, sinon la synchro les effacerait pour tous les appareils.
+ */
+internal fun JSONObject.extras(known: Set<String>): JSONObject {
+    val out = JSONObject()
+    val it = keys()
+    while (it.hasNext()) {
+        val k = it.next()
+        if (k !in known) out.put(k, opt(k))
+    }
+    return out
+}
+
+internal fun JSONObject.withExtras(extra: JSONObject): JSONObject {
+    val it = extra.keys()
+    while (it.hasNext()) { val k = it.next(); if (!has(k)) put(k, extra.opt(k)) }
+    return this
+}
+
 internal inline fun <T> JSONArray?.mapObjects(f: (JSONObject) -> T?): List<T> {
     if (this == null) return emptyList()
     val out = ArrayList<T>(length())
@@ -94,6 +114,10 @@ data class Ingestion(
     val color: String? = null,
     val ingestionTime: Long = System.currentTimeMillis(),
     val notes: String = "",
+    /** Fin de la prise quand elle s'étale (un verre de 21 h à 21 h 30) ; null = prise ponctuelle. */
+    val endTime: Long? = null,
+    /** Champs d'une version plus récente de l'app ou du site : conservés à l'identique. */
+    val extra: JSONObject = JSONObject(),
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -106,10 +130,13 @@ data class Ingestion(
         color?.let { put("color", it) }
         put("ingestionTime", ISO.string(ingestionTime))
         put("notes", notes)
-    }
+        endTime?.let { put("endTime", ISO.string(it)) }
+    }.withExtras(extra)
 
     companion object {
+        private val KNOWN = setOf("id", "experienceId", "substanceName", "slug", "route", "dose", "doseUnit", "color", "ingestionTime", "notes", "endTime")
         fun from(o: JSONObject) = Ingestion(
+            extra = o.extras(KNOWN),
             id = o.idString() ?: newId(),
             experienceId = o.str("experienceId"),
             substanceName = o.str("substanceName") ?: "",
@@ -120,6 +147,7 @@ data class Ingestion(
             color = o.str("color"),
             ingestionTime = o.date("ingestionTime") ?: System.currentTimeMillis(),
             notes = o.str("notes") ?: "",
+            endTime = o.date("endTime")?.takeIf { e -> e > (o.date("ingestionTime") ?: Long.MAX_VALUE) },
         )
     }
 }
@@ -130,51 +158,78 @@ data class TimedNote(
     val text: String,
     /** Pièces jointes iOS conservées telles quelles (les fichiers restent sur l'iPhone). */
     val attachments: JSONArray? = null,
+    val title: String = "",
+    /** Texte mis en forme (RTF en base64, écrit par l'app iPhone). `text` en garde toujours la version brute. */
+    val rich: String? = null,
+    /** Couleur de fond (#RRGGBB). */
+    val background: String? = null,
+    /** Thème de note repris d'un thème de l'app. */
+    val theme: String? = null,
+    /** Champs d'une version plus récente de l'app ou du site : conservés à l'identique. */
+    val extra: JSONObject = JSONObject(),
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("time", ISO.string(time)); put("text", text)
         if (attachments != null && attachments.length() > 0) put("attachments", attachments)
-    }
+        if (title.isNotEmpty()) put("title", title)
+        rich?.let { put("rich", it) }
+        background?.let { put("background", it) }
+        theme?.let { put("theme", it) }
+    }.withExtras(extra)
 
     companion object {
+        private val KNOWN = setOf("id", "time", "text", "note", "attachments", "title", "rich", "background", "theme")
         fun from(o: JSONObject) = TimedNote(
+            extra = o.extras(KNOWN),
             id = o.idString() ?: newId(),
             time = o.date("time") ?: System.currentTimeMillis(),
             text = o.str("text") ?: o.str("note") ?: "",
             attachments = o.optJSONArray("attachments"),
+            title = o.str("title") ?: "",
+            rich = o.str("rich"),
+            background = o.str("background"),
+            theme = o.str("theme"),
         )
     }
 }
 
+/** Échelle de Shulgin : codes partagés avec l'app iPhone et le site (« twoplus »), symboles pour l'affichage (« ++ »). */
+object Shulgin {
+    val levels = listOf("minus" to "–", "plusminus" to "±", "plus" to "+", "twoplus" to "++", "threeplus" to "+++", "fourplus" to "++++")
+    private val symbols = levels.toMap()
+    // Les premières versions Android enregistraient le symbole : on le ramène au code commun.
+    private val fromSymbol = levels.associate { it.second to it.first } + mapOf("-" to "minus", "+/-" to "plusminus", "plus_minus" to "plusminus", "plusfour" to "fourplus")
+
+    fun code(raw: String): String = raw.trim().let { fromSymbol[it] ?: it }
+    fun symbol(raw: String): String = code(raw).let { symbols[it] ?: it }
+}
+
 data class ShulginPoint(val time: Long, val level: String) {
+    val symbol: String get() = Shulgin.symbol(level)
     fun toJson() = JSONObject().put("time", ISO.string(time)).put("level", level)
     companion object {
-        fun from(o: JSONObject) = ShulginPoint(o.date("time") ?: System.currentTimeMillis(), o.str("level") ?: "")
+        fun from(o: JSONObject) = ShulginPoint(o.date("time") ?: System.currentTimeMillis(), Shulgin.code(o.str("level") ?: ""))
     }
 }
 
-/**
- * Prise supprimée, gardée dans sa session : sans cette trace, la synchro reprendrait la prise d'une copie plus ancienne.
- * Même format que l'app iOS et le serveur : `deletedIngestions: [{ "id", "at" }]`.
- */
-data class DeletedIngestion(val id: String, val at: Long? = null) {
-    fun toJson(): JSONObject = JSONObject().put("id", id).apply { at?.let { put("at", ISO.string(it)) } }
-
+/** Un morceau attaché à une session (même forme que sur l'iPhone et le site). */
+data class SessionTrack(val id: String, val provider: String, val url: String, val title: String, val artist: String, val artwork: String?, val previewUrl: String?) {
+    val subtitle: String get() = when (provider) {
+        "file" -> artist.ifEmpty { tl("Fichier (sur l’iPhone)", "File (on the iPhone)") }
+        "youtube" -> "YouTube"
+        "spotify" -> "Spotify"
+        else -> artist.ifEmpty { "Apple Music" }
+    }
     companion object {
-        /** Lecture souple : objets `{id, at}` ou simples ids. */
-        fun list(a: JSONArray?): List<DeletedIngestion> {
-            if (a == null) return emptyList()
-            return (0 until a.length()).mapNotNull { i ->
-                when (val v = a.opt(i)) {
-                    is JSONObject -> v.idString()?.let { DeletedIngestion(it, v.date("at")) }
-                    is String -> DeletedIngestion(v)
-                    is Number -> DeletedIngestion(v.toLong().toString())
-                    else -> null
-                }
-            }
-        }
+        fun from(o: JSONObject) = SessionTrack(
+            id = o.idString() ?: newId(), provider = o.str("provider") ?: "apple", url = o.str("url") ?: "",
+            title = o.str("title")?.takeIf { it.isNotBlank() } ?: tl("Musique", "Music"), artist = o.str("artist") ?: "",
+            artwork = o.str("artwork")?.takeIf { it.isNotBlank() }, previewUrl = o.str("previewUrl")?.takeIf { it.isNotBlank() },
+        )
     }
 }
+
+data class HeartPoint(val time: Long, val bpm: Int)
 
 data class Experience(
     val id: String = newId(),
@@ -195,26 +250,16 @@ data class Experience(
     val stomach: String? = null,
     val modifiedAt: Long? = null,
     val report: Map<String, String> = emptyMap(),
-    /** Prises supprimées de cette session (voir [DeletedIngestion]). */
-    val deletedIngestions: List<DeletedIngestion> = emptyList(),
+    /** Champs d'une version plus récente de l'app ou du site : conservés à l'identique. */
+    val extra: JSONObject = JSONObject(),
 ) {
     val sortedIngestions: List<Ingestion> get() = ingestions.sortedBy { it.ingestionTime }
-    val lastActivity: Long get() = ingestions.maxOfOrNull { it.ingestionTime } ?: experienceDate
-
-    /** Retire une prise et garde la trace de sa suppression. */
-    fun withoutIngestion(ingestionId: String, at: Long): Experience =
-        copy(deletedIngestions = deletedIngestions.filterNot { it.id == ingestionId } + DeletedIngestion(ingestionId, at)).withDeletionsOf()
-
-    /** Ajoute les suppressions des autres versions de la session, puis retire toutes les prises supprimées. */
-    fun withDeletionsOf(vararg others: Experience): Experience {
-        val gone = LinkedHashMap<String, DeletedIngestion>()
-        for (d in deletedIngestions + others.flatMap { it.deletedIngestions }) {
-            val known = gone[d.id]
-            if (known == null || (d.at ?: 0) > (known.at ?: 0)) gone[d.id] = d
-        }
-        if (gone.isEmpty()) return this
-        return copy(ingestions = ingestions.filterNot { it.id in gone }, deletedIngestions = gone.values.toList())
-    }
+    val lastActivity: Long get() = ingestions.maxOfOrNull { it.endTime ?: it.ingestionTime } ?: experienceDate
+    val sessionTracks: List<SessionTrack> get() = tracks.mapObjects { SessionTrack.from(it) }
+    val heartPoints: List<HeartPoint> get() = heartRate.mapObjects { o ->
+        val t = o.date("time"); val b = o.dbl("bpm")
+        if (t == null || b == null || b <= 0) null else HeartPoint(t, Math.round(b).toInt())
+    }.sortedBy { it.time }
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -234,20 +279,22 @@ data class Experience(
         stomach?.let { put("stomach", it) }
         modifiedAt?.let { put("modifiedAt", ISO.string(it)) }
         if (report.isNotEmpty()) put("report", JSONObject(report))
-        if (deletedIngestions.isNotEmpty()) put("deletedIngestions", JSONArray().also { a -> deletedIngestions.forEach { a.put(it.toJson()) } })
-    }
+    }.withExtras(extra)
 
     companion object {
+        private val KNOWN = setOf("id", "title", "experienceDate", "notes", "feeling", "shulgin", "shulginLog", "media", "tracks", "heartRate",
+            "timedNotes", "ingestions", "favorite", "location", "stomach", "modifiedAt", "report")
         fun from(o: JSONObject): Experience {
             val id = o.idString() ?: newId()
             val rep = o.optJSONObject("report")
             return Experience(
+                extra = o.extras(KNOWN),
                 id = id,
                 title = o.str("title") ?: "",
                 experienceDate = o.date("experienceDate") ?: System.currentTimeMillis(),
                 notes = o.str("notes") ?: "",
                 feeling = o.dbl("feeling")?.let { Math.round(it).toInt() },
-                shulgin = o.str("shulgin"),
+                shulgin = o.str("shulgin")?.let { Shulgin.code(it) },
                 shulginLog = o.optJSONArray("shulginLog").mapObjects { ShulginPoint.from(it) },
                 media = o.optJSONArray("media") ?: JSONArray(),
                 tracks = o.optJSONArray("tracks") ?: JSONArray(),
@@ -259,7 +306,6 @@ data class Experience(
                 stomach = o.str("stomach"),
                 modifiedAt = o.date("modifiedAt"),
                 report = rep?.keys()?.asSequence()?.associateWith { rep.optString(it) } ?: emptyMap(),
-                deletedIngestions = DeletedIngestion.list(o.optJSONArray("deletedIngestions")),
             )
         }
     }
@@ -271,14 +317,17 @@ data class ToleranceEntry(
     /** yyyy-MM-dd */
     val lastTakenDate: String,
     val resetDays: Int = 14,
+    val extra: JSONObject = JSONObject(),
 ) {
     fun toJson() = JSONObject().put("id", id).put("substanceName", substanceName)
-        .put("lastTakenDate", lastTakenDate).put("resetDays", resetDays)
+        .put("lastTakenDate", lastTakenDate).put("resetDays", resetDays).withExtras(extra)
 
     companion object {
+        private val KNOWN = setOf("id", "substanceName", "lastTakenDate", "resetDays")
         fun from(o: JSONObject): ToleranceEntry {
             val raw = o.str("lastTakenDate") ?: ""
             return ToleranceEntry(
+                extra = o.extras(KNOWN),
                 id = o.idString() ?: newId(),
                 substanceName = o.str("substanceName") ?: "",
                 lastTakenDate = if (raw.isEmpty()) ISO.day(System.currentTimeMillis()) else raw.take(10),
@@ -293,15 +342,19 @@ data class JournalDB(
     val tolerance: List<ToleranceEntry> = emptyList(),
     /** Ids des sessions supprimées (sinon la synchro les ferait revenir). */
     val deleted: List<String> = emptyList(),
+    /** Autres blocs du journal (ajoutés par une version plus récente) : conservés à l'identique. */
+    val extra: JSONObject = JSONObject(),
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("experiences", JSONArray().also { a -> experiences.forEach { a.put(it.toJson()) } })
         put("tolerance", JSONArray().also { a -> tolerance.forEach { a.put(it.toJson()) } })
         put("deleted", JSONArray(deleted))
-    }
+    }.withExtras(extra)
 
     companion object {
+        private val KNOWN = setOf("experiences", "tolerance", "deleted")
         fun from(o: JSONObject) = JournalDB(
+            extra = o.extras(KNOWN),
             experiences = o.optJSONArray("experiences").mapObjects { Experience.from(it) },
             tolerance = o.optJSONArray("tolerance").mapObjects { ToleranceEntry.from(it) },
             deleted = o.optJSONArray("deleted").strings(),
@@ -310,22 +363,58 @@ data class JournalDB(
 }
 
 /**
- * Fusion utilisée par la synchronisation (même règle que l'app iOS). Quelle que soit la version gardée,
- * une prise supprimée dans l'une des deux ne revient pas.
+ * Résultat d'une fusion. `localContributed` : ce téléphone apporte quelque chose que le serveur n'a pas
+ * (sinon, inutile de lui renvoyer un journal de plus d'1 Mo).
  */
-fun mergeJournals(local: JournalDB, remote: JournalDB, lastSync: Long?): JournalDB {
-    val deleted = (local.deleted + remote.deleted).toSet()
+data class MergeResult(val db: JournalDB, val localContributed: Boolean)
+
+/**
+ * Fusion utilisée par la synchronisation.
+ * - Même session des deux côtés : la version modifiée le plus récemment gagne ; une session modifiée ici depuis
+ *   la dernière synchro n'est jamais écrasée par la copie du serveur.
+ * - Les prises notées d'un seul côté sont ajoutées à la version gagnante (rien ne disparaît en cas de modification des deux côtés).
+ * - Les suppressions des deux côtés sont respectées : `deleted` contient des identifiants de sessions et de prises.
+ */
+fun mergeJournals(local: JournalDB, remote: JournalDB, lastSync: Long?): MergeResult {
+    val deleted = LinkedHashSet<String>(local.deleted).apply { addAll(remote.deleted) }
+    var contributed = !remote.deleted.containsAll(local.deleted)
+    val remoteIds = remote.experiences.mapTo(HashSet()) { it.id }
     val byId = LinkedHashMap<String, Experience>()
-    local.experiences.forEach { byId.putIfAbsent(it.id, it) }
+    for (l in local.experiences) {
+        if (byId.putIfAbsent(l.id, l) == null && l.id !in remoteIds && l.id !in deleted) contributed = true
+    }
     for (r in remote.experiences) {
         val l = byId[r.id]
-        if (l == null) { byId[r.id] = r.withDeletionsOf(); continue }
+        if (l == null) { byId[r.id] = r; continue }
         val lm = l.modifiedAt ?: Long.MIN_VALUE
         val rm = r.modifiedAt ?: Long.MIN_VALUE
-        // Modifiée ici depuis la dernière synchro et au moins aussi récente : on garde la version locale.
         val keepLocal = rm <= lm && lm > (lastSync ?: Long.MIN_VALUE)
-        byId[r.id] = if (keepLocal) l.withDeletionsOf(r) else r.withDeletionsOf(l)
+        val (win, other) = if (keepLocal) l to r else r to l
+        if (keepLocal) contributed = true
+        val known = win.ingestions.mapTo(HashSet()) { it.id }
+        val missing = other.ingestions.filter { it.id !in known && it.id !in deleted }
+        if (missing.isNotEmpty() && !keepLocal) contributed = true
+        byId[r.id] = if (missing.isEmpty()) win else win.copy(ingestions = win.ingestions + missing)
     }
-    deleted.forEach { byId.remove(it) }
-    return local.copy(experiences = byId.values.toList(), deleted = deleted.toList())
+    val sessions = byId.values.filter { it.id !in deleted }.map { e ->
+        if (deleted.isNotEmpty() && e.ingestions.any { it.id in deleted }) e.copy(ingestions = e.ingestions.filterNot { it.id in deleted }) else e
+    }
+
+    // Tolérance : une ligne par substance, avec l'identifiant du serveur (sinon chaque appareil y ajoute les siennes).
+    val remoteTol = LinkedHashMap<String, ToleranceEntry>()
+    remote.tolerance.forEach { remoteTol.putIfAbsent(it.substanceName.trim().lowercase(), it) }
+    val tolerance = LinkedHashMap<String, ToleranceEntry>()
+    for (l in local.tolerance) {
+        val k = l.substanceName.trim().lowercase()
+        val r = remoteTol[k]
+        // 14 jours = valeur par défaut : une durée personnalisée sur un autre appareil l'emporte.
+        val days = if (r != null && l.resetDays == 14) r.resetDays else l.resetDays
+        if (r != null && days != r.resetDays) contributed = true
+        tolerance.putIfAbsent(k, l.copy(id = r?.id ?: l.id, resetDays = days, extra = JSONObject().withExtras(l.extra).also { x -> r?.let { x.withExtras(it.extra) } }))
+    }
+    remoteTol.forEach { (k, r) -> tolerance.putIfAbsent(k, r) }
+
+    // Blocs inconnus : ceux de ce téléphone d'abord, complétés par ceux du serveur.
+    val extra = JSONObject().withExtras(local.extra).withExtras(remote.extra)
+    return MergeResult(JournalDB(sessions, tolerance.values.toList(), deleted.toList(), extra), contributed)
 }
