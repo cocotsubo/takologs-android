@@ -15,6 +15,8 @@ class FakeSocial {
     class Member(val id: String, var username: String = "", var name: String = "", var pubkey: String = "", var photo: ByteArray? = null, var photoAt: Long = 0, var trophies: List<String> = emptyList())
     class Msg(val id: Long, val sender: String, val recipient: String, val kind: String, val name: String, val body: String, var at: Long, var readAt: Long? = null)
     class Shared(val code: String, val title: String, val owner: String, val members: LinkedHashMap<String, String> = LinkedHashMap(), val doses: MutableMap<String, JSONArray> = HashMap(), val notes: MutableList<JSONObject> = mutableListOf(), val watchers: MutableSet<String> = HashSet())
+    /** Membre de l'équipe, pour la modération du Salon. */
+    var admin = ""
     class Post(val id: Long, val user: String, val kind: String, val text: String, val payload: String, val photo: String, val at: Long, val likes: MutableSet<String> = HashSet(), var hidden: Boolean = false, var reports: Int = 0)
     private class Refusal(val status: Int, val code: String) : Exception()
 
@@ -152,10 +154,10 @@ class FakeSocial {
 
     private fun salon(a: String, me: Member, q: Map<String, String>, b: JSONObject): ByteArray {
         fun view(p: Post) = JSONObject().put("id", p.id).put("author", person(members[p.user]!!)).put("kind", p.kind).put("text", p.text).put("payload", p.payload).put("created_at", p.at)
-            .put("hidden", p.hidden).put("reports", if (p.user == me.id) p.reports else 0).put("likes", p.likes.size).put("liked", me.id in p.likes).put("has_photo", p.photo.isNotEmpty()).put("mine", p.user == me.id)
+            .put("hidden", p.hidden).put("reports", if (me.id == admin) p.reports else 0).put("likes", p.likes.size).put("liked", me.id in p.likes).put("has_photo", p.photo.isNotEmpty()).put("mine", p.user == me.id)
         fun post() = posts.firstOrNull { it.id == b.getLong("id") } ?: throw Refusal(404, "introuvable")
         return when (a) {
-            "feed" -> JSONObject().put("admin", false).put("posts", JSONArray(posts.filter { (!it.hidden || it.user == me.id) && (q["mode"] != "mine" || it.user == me.id) && it.id < (q["before"]?.toLongOrNull()?.takeIf { n -> n > 0 } ?: Long.MAX_VALUE) }.sortedByDescending { it.id }.take(q["limit"]!!.toInt()).map(::view)))
+            "feed" -> JSONObject().put("admin", me.id == admin).put("posts", JSONArray(posts.filter { (!it.hidden || it.user == me.id || me.id == admin) && (q["mode"] != "mine" || it.user == me.id) && (q["mode"] != "hidden" || it.hidden) && it.id < (q["before"]?.toLongOrNull()?.takeIf { n -> n > 0 } ?: Long.MAX_VALUE) }.sortedByDescending { it.id }.take(q["limit"]!!.toInt()).map(::view)))
             "post" -> {
                 if (me.username.isEmpty()) throw Refusal(400, "pseudo_requis")
                 val photo = b.optString("photo"); if (photo.isNotEmpty() && (!photo.startsWith("/9j/") || photo.length > 420_000)) throw Refusal(400, "photo_invalide")
@@ -163,7 +165,8 @@ class FakeSocial {
                 val p = Post(++nextId, me.id, b.getString("kind"), b.optString("text"), b.optString("payload"), photo, now()); posts += p; ok().put("id", p.id)
             }
             "like" -> post().let { if (b.getBoolean("on")) it.likes += me.id else it.likes -= me.id; ok().put("likes", it.likes.size) }
-            "delete" -> { posts.removeAll { it.id == b.getLong("id") && it.user == me.id }; ok() }
+            "delete" -> { posts.removeAll { it.id == b.getLong("id") && (it.user == me.id || me.id == admin) }; ok() }
+            "moderate" -> { if (me.id != admin) throw Refusal(403, "interdit"); post().hidden = b.getBoolean("hide"); ok() }
             "report" -> { post().let { it.reports++; if (it.reports >= 3) it.hidden = true }; ok() }
             "photo" -> return posts.firstOrNull { it.id == q["id"]?.toLong() && it.photo.isNotEmpty() }?.let { ChatCrypto.unb64(it.photo) } ?: throw Refusal(404, "introuvable")
             "avatar" -> return members[q["user_id"]]?.photo ?: throw Refusal(404, "aucune_photo")

@@ -8,6 +8,7 @@ import com.takohelp.takologs.core.JournalStore
 import com.takohelp.takologs.core.PharmacyStore
 import com.takohelp.takologs.core.Prefs
 import com.takohelp.takologs.core.SevrageStore
+import com.takohelp.takologs.core.SalonStore
 import com.takohelp.takologs.core.SharedStore
 import com.takohelp.takologs.core.SocialApi
 import com.takohelp.takologs.core.SocialStore
@@ -39,6 +40,7 @@ class TakoApp : Application() {
     lateinit var social: SocialStore; private set
     lateinit var chat: ChatStore; private set
     lateinit var shared: SharedStore; private set
+    val salon by lazy { SalonStore(this, socialApi) }
     val wallpapers by lazy { Wallpapers(this) }
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

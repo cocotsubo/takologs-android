@@ -60,6 +60,8 @@ import com.takohelp.takologs.ui.screens.PharmacyEditScreen
 import com.takohelp.takologs.ui.screens.PharmacyScreen
 import com.takohelp.takologs.ui.screens.ProfileScreen
 import com.takohelp.takologs.ui.screens.ResourcesScreen
+import com.takohelp.takologs.ui.screens.SalonComposerScreen
+import com.takohelp.takologs.ui.screens.SalonScreen
 import com.takohelp.takologs.ui.screens.SendSessionScreen
 import com.takohelp.takologs.ui.screens.SessionCardScreen
 import com.takohelp.takologs.ui.screens.SessionPickerScreen
@@ -170,6 +172,8 @@ private fun MainNav(activity: TakoActivity) {
             composable("sendsession/{exp}") { SendSessionScreen(nav, it.arguments?.getString("exp") ?: "") }
             composable("sharedhub?code={code}") { SharedHubScreen(nav, it.arguments?.getString("code")) }
             composable("shared/{code}") { SharedSessionScreen(nav, it.arguments?.getString("code") ?: "") }
+            composable("salon") { SalonScreen(nav) }
+            composable("salonpost") { SalonComposerScreen(nav) }
             composable("invite/{code}") { InviteScreen(nav, it.arguments?.getString("code") ?: "") }
             composable("sharelive/{exp}?code={code}") { ShareLiveScreen(nav, it.arguments?.getString("exp") ?: "", it.arguments?.getString("code")?.ifEmpty { null }) }
             composable("more") { MoreScreen(nav, pad) }
@@ -206,7 +210,7 @@ fun handleLink(nav: NavHostController, link: String) {
     fun arg(k: String) = runCatching { query.getQueryParameter(k) }.getOrNull()?.takeIf { v -> v.isNotEmpty() && v.all { it.isLetterOrDigit() || it in "-_" } }
     when {
         path.startsWith("messages") -> arg("user")?.let { u -> nav.navigate("chat") { popUpTo("home"); launchSingleTop = true }; if (app.social.person(u) != null) nav.navigate("messages/$u") { launchSingleTop = true } } ?: nav.navigate("chat")
-        path == "contacts" || path == "profile" || path == "takoai" -> nav.navigate(path)
+        path == "contacts" || path == "salon" || path == "profile" || path == "takoai" -> nav.navigate(path)
         path.startsWith("shared") -> nav.navigate(arg("code")?.let { "shared/$it" } ?: "sharedhub?code=")
         // Code reçu par lien : proposé, jamais rejoint tout seul.
         path.startsWith("join") -> nav.navigate("sharedhub?code=${arg("code") ?: ""}")

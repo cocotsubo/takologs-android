@@ -133,7 +133,7 @@ fun TakoAppScreen(nav: NavHostController, outer: PaddingValues) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("TakoApp", style = MaterialTheme.typography.headlineMedium, color = p.foreground)
-                    Text(tl("Tes discussions privées et Tako AI", "Your private chats and Tako AI"), style = MaterialTheme.typography.bodySmall, color = p.secondary)
+                    Text(tl("Discussions privées, Salon et Tako AI", "Private chats, Salon and Tako AI"), style = MaterialTheme.typography.bodySmall, color = p.secondary)
                 }
                 if (user != null) IconButton(onClick = { nav.navigate("contacts") }) { Icon(Icons.Default.Group, tl("Mes contacts", "My contacts"), tint = p.foreground) }
                 IconButton(onClick = { nav.navigate("wallpaper?user=") }) { Icon(Icons.Default.Wallpaper, tl("Fond des discussions", "Chat wallpaper"), tint = p.foreground) }
@@ -153,6 +153,7 @@ fun TakoAppScreen(nav: NavHostController, outer: PaddingValues) {
                 var first = true
                 @Composable fun line() { if (!first) HorizontalDivider(Modifier.padding(start = 82.dp), color = p.foreground.copy(alpha = 0.08f)); first = false }
                 if (q.isEmpty() || "tako ai".contains(q)) { line(); TakoAIRow { nav.navigate("takoai") } }
+                if (user != null && (q.isEmpty() || "salon".contains(q))) { line(); SalonRow { nav.navigate("salon") } }
                 if (enabled) people.forEach { line(); ConversationRow(nav, it) }
             }
         }

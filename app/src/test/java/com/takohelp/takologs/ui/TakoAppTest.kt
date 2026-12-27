@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
@@ -155,6 +156,36 @@ class TakoAppTest : DemoTest() {
         runBlocking { app.shared.share(app.journal.experience(exp)!!, "ABCD-1234", includeDoses = false, auto = true) }
         val rows = server.shared["ABCD-1234"]!!.doses["moi"]!!
         assertEquals(2, rows.length()); assertFalse(rows.toString().contains("dose"))
+    }
+
+    @Test fun salonScreens() {
+        val now = System.currentTimeMillis() / 1000
+        fun post(user: String, kind: String, text: String, payload: String = "", photo: ByteArray? = null, min: Int, likes: Int = 0) {
+            server.posts += FakeSocial.Post(server.posts.size + 1L, user, kind, text, payload, photo?.let { ChatCrypto.b64(it) } ?: "", now - min * 60, likes = (1..likes).map { "x$it" }.toMutableSet())
+        }
+        post("sam", "text", "Pensez à faire analyser avant ce week-end, les labos sont ouverts jusqu’à 19 h.", min = 1500, likes = 12)
+        post("noe", "highlight", "", "Coucher de soleil, tout le monde a bu de l’eau", min = 300, likes = 4)
+        post("lea", "photo", "Une semaine sans rien, et cette vue ce matin", photo = picture(600, 400, 0xFFFFC371.toInt(), 0xFF5F2C82.toInt()), min = 40, likes = 7)
+        post("ines", "trophy", "", "off-7", min = 5)
+        launch { sc ->
+            open(sc, "salon"); settle(); shot("85-salon-regles")
+            assertTrue(app.salon.posts.value.isEmpty())
+            tap("J’ai compris", scroll = true)
+            until { app.salon.posts.value.size == 4 }
+            settle(1200); shot("86-salon")
+            compose.onAllNodes(hasContentDescription("J’aime")).onFirst().performClick()
+            until { "moi" in server.posts.last().likes }
+            compose.onAllNodesWithText("Partage un moment", substring = true).onFirst().performClick(); settle()
+            until { app.social.username.value == "alex.75" }
+            tap("Session"); settle(); tap("Soirée chez Sam", scroll = true); settle(); shot("87-salon-publier")
+            compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(hasText("Publier") and androidx.compose.ui.test.hasClickAction())
+            compose.onNode(hasText("Publier") and androidx.compose.ui.test.hasClickAction()).performClick()
+            until { server.posts.last().let { it.user == "moi" && it.kind == "session" } }
+            until { app.salon.posts.value.firstOrNull()?.mine == true }
+            settle(800); shot("88-salon-session")
+        }
+        val sent = server.posts.last().payload
+        for (word in listOf("dose", "feeling", "Chez", "code")) assertFalse(word, JSONObject(sent).apply { remove("title") }.let { o -> word in o.keys().asSequence().toList() || o.toString().contains("\"dose\"") })
     }
 
     @Test fun wallpaperScreen() = launch { sc ->
