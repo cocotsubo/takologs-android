@@ -45,6 +45,7 @@ import com.takohelp.takologs.core.AIService
 import com.takohelp.takologs.core.ChatTurn
 import com.takohelp.takologs.core.Ingestion
 import com.takohelp.takologs.core.L10n
+import com.takohelp.takologs.core.TrophyEvent
 import com.takohelp.takologs.core.fmtNumber
 import com.takohelp.takologs.core.norm
 import com.takohelp.takologs.core.tl
@@ -136,6 +137,7 @@ fun ChatScreen(nav: NavHostController, outer: PaddingValues) {
         if (text.isEmpty() || busy) return
         input = ""
         history.add(ChatTurn(role = "user", content = text))
+        app.trophies.event(TrophyEvent.ASK_AI)
         if (localCommand(text)) return
         busy = true
         scope.launch {

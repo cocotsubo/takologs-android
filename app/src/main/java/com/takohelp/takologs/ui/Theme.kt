@@ -1,5 +1,6 @@
 package com.takohelp.takologs.ui
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -8,13 +9,16 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.takohelp.takologs.R
 import kotlin.math.abs
 
@@ -41,6 +45,10 @@ data class Palette(
     val warn: Color = Color(0xFFC9992E),
     val danger: Color = Color(0xFFC94A40),
     val isDark: Boolean,
+    /** Matière des cartes (thèmes complets). */
+    val surface: Surface = Surface.GLASS,
+    /** Fond opaque des menus, dialogues et de la barre d'onglets (thèmes complets). */
+    val menu: Color? = null,
 )
 
 fun hsl(h: Float, s: Float, l: Float, a: Float = 1f): Color {
@@ -104,22 +112,31 @@ fun Color.toHex(): String {
 }
 
 @Composable
-fun TakoTheme(hue: Float, appearance: String, content: @Composable () -> Unit) {
-    val dark = when (appearance) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
-    val p = makePalette(hue, dark)
+fun TakoTheme(hue: Float, appearance: String, fantasy: FantasyTheme? = null, content: @Composable () -> Unit) {
+    val dark = fantasy?.dark ?: when (appearance) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+    val p = fantasy?.palette ?: makePalette(hue, dark)
+    // Icônes de la barre d'état lisibles même quand le thème impose le clair ou le sombre.
+    val view = LocalView.current
+    if (!view.isInEditMode) SideEffect {
+        (view.context as? Activity)?.window?.let { w ->
+            WindowCompat.getInsetsController(w, view).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
+        }
+    }
     val scheme = if (dark) darkColorScheme(
         primary = p.accent, onPrimary = p.background, background = p.background, onBackground = p.foreground,
         surface = p.background, onSurface = p.foreground, surfaceVariant = p.card, onSurfaceVariant = p.secondary,
-        secondary = p.accent, error = p.danger, surfaceContainer = hsl(if (hue < 0) 0f else hue, if (hue < 0) 0f else 0.25f, 0.12f),
+        secondary = p.accent, error = p.danger, surfaceContainer = p.menu ?: hsl(if (hue < 0) 0f else hue, if (hue < 0) 0f else 0.25f, 0.12f),
+        surfaceContainerHigh = p.menu ?: hsl(if (hue < 0) 0f else hue, if (hue < 0) 0f else 0.25f, 0.14f),
         primaryContainer = p.accent, onPrimaryContainer = p.background, secondaryContainer = p.accent.copy(alpha = 0.35f), onSecondaryContainer = p.foreground, tertiary = p.accent,
     ) else lightColorScheme(
         primary = p.accent, onPrimary = Color.White, background = p.background, onBackground = p.foreground,
         surface = p.background, onSurface = p.foreground, surfaceVariant = Color(1f, 1f, 1f, 0.7f), onSurfaceVariant = p.secondary,
-        secondary = p.accent, error = p.danger, surfaceContainer = hsl(if (hue < 0) 0f else hue, if (hue < 0) 0f else 0.45f, 0.95f),
+        secondary = p.accent, error = p.danger, surfaceContainer = p.menu ?: hsl(if (hue < 0) 0f else hue, if (hue < 0) 0f else 0.45f, 0.95f),
+        surfaceContainerHigh = p.menu ?: hsl(if (hue < 0) 0f else hue, if (hue < 0) 0f else 0.45f, 0.95f),
         primaryContainer = p.accent, onPrimaryContainer = Color.White, secondaryContainer = p.accent.copy(alpha = 0.25f), onSecondaryContainer = p.foreground, tertiary = p.accent,
     )
     val base = Typography()
-    fun TextStyle.j() = copy(fontFamily = Josefin)
+    fun TextStyle.j() = copy(fontFamily = fantasy?.font ?: Josefin)
     val typo = Typography(
         displayLarge = base.displayLarge.j(), displayMedium = base.displayMedium.j(), displaySmall = base.displaySmall.j(),
         headlineLarge = base.headlineLarge.j().copy(fontWeight = FontWeight.Bold),

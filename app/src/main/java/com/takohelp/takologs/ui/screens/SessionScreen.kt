@@ -48,6 +48,7 @@ import com.takohelp.takologs.core.Ingestion
 import com.takohelp.takologs.core.L10n
 import com.takohelp.takologs.core.Shulgin
 import com.takohelp.takologs.core.ShulginPoint
+import com.takohelp.takologs.core.curveParams
 import com.takohelp.takologs.core.fmtDuration
 import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.ui.ChipFlow
@@ -140,9 +141,9 @@ fun SessionScreen(nav: NavHostController, id: String) {
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { nav.navigate("add?exp=${exp.id}&slug=") }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Text(tl(" Prise", " Dose")) }
+                    Button(onClick = { nav.navigate("add?exp=${exp.id}&slug=") }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Text(tl(" Prise", " Dose"), maxLines = 1, softWrap = false) }
                     FilledTonalButton(onClick = { nav.navigate("note/${exp.id}") }, modifier = Modifier.weight(1f)) { Text(tl("Note", "Note")) }
-                    FilledTonalButton(onClick = { nav.navigate("checkin/${exp.id}") }, modifier = Modifier.weight(1f)) { Text(tl("Faire un point", "Check in")) }
+                    FilledTonalButton(onClick = { nav.navigate("checkin/${exp.id}") }, modifier = Modifier.weight(1.3f), contentPadding = PaddingValues(horizontal = 6.dp)) { Text(tl("Faire un point", "Check in"), maxLines = 1, softWrap = false) }
                 }
             }
 
@@ -153,7 +154,7 @@ fun SessionScreen(nav: NavHostController, id: String) {
                     sorted.forEachIndexed { idx, i ->
                         IngestionLine(i, Modifier.fillMaxWidth().clickable { editIngestion = i })
                         val s = substanceOf(i)
-                        val params = s?.curve
+                        val params = s?.let { i.curveParams(it) }
                         if (params != null) {
                             val t = (now - i.ingestionTime) / 60_000.0
                             Text(

@@ -35,6 +35,7 @@ import androidx.navigation.NavHostController
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.L10n
 import com.takohelp.takologs.core.TimedNote
+import com.takohelp.takologs.core.TrophyEvent
 import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.ui.ChipFlow
 import com.takohelp.takologs.ui.LocalPalette
@@ -68,6 +69,7 @@ fun NoteScreen(nav: NavHostController, expId: String, noteId: String?) {
             Button(onClick = {
                 val n = (existing ?: TimedNote(text = "")).copy(text = text.trim(), time = time)
                 app.journal.upsert(exp.copy(timedNotes = (exp.timedNotes.filterNot { it.id == n.id } + n).sortedBy { it.time }))
+                app.trophies.event(TrophyEvent.NOTE)
                 nav.popBackStack()
             }, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(tl("Enregistrer", "Save")) }
             if (existing != null) TextButton(onClick = {
@@ -139,7 +141,7 @@ fun CheckInScreen(nav: NavHostController, expId: String) {
                     if (symptoms.isNotEmpty()) append("\n⚠️ " + list.filter { it.first in symptoms }.joinToString(", ") { it.second })
                     if (comment.isNotBlank()) append("\n" + comment.trim())
                 }
-                app.journal.addNote(expId, TimedNote(text = text))
+                app.journal.addNote(expId, TimedNote(text = text)); app.trophies.event(TrophyEvent.NOTE)
                 nav.popBackStack()
             }, modifier = Modifier.fillMaxWidth()) { Text(tl("Enregistrer dans la session", "Save to the session")) }
         }

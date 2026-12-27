@@ -148,12 +148,12 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
         }
     }
 
-    fun ingestionItems(exp: Experience): List<CurveMath.Item> = exp.sortedIngestions.map { ing ->
-        val s = catalog.substance(ing.slug) ?: catalog.find(ing.substanceName)
-        CurveMath.Item(
-            ing.ingestionTime, s?.curve ?: CurveParams.fallback,
-            catalog.amplitude(s, ing.dose, ing.doseUnit, ing.route),
-        )
+    /** Prises prêtes à être tracées : jalons par voie et par durée de prise, amplitudes normalisées ensemble. */
+    fun ingestionItems(exp: Experience): List<CurveMath.Item> {
+        val ings = exp.sortedIngestions
+        val subs = ings.map { catalog.substance(it.slug) ?: catalog.find(it.substanceName) }
+        val amps = CurveMath.normalize(ings.zip(subs) { ing, s -> catalog.amplitude(s, ing.dose, ing.doseUnit, ing.route) })
+        return ings.indices.map { CurveMath.Item(ings[it].ingestionTime, ings[it].curveParams(subs[it]), amps[it]) }
     }
 
     /** Session dont au moins une prise fait encore effet (estimation), ou session récente. */
@@ -161,7 +161,7 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
         val exp = recentExperience(now) ?: return null
         val active = exp.sortedIngestions.map { ing ->
             val s = catalog.substance(ing.slug) ?: catalog.find(ing.substanceName)
-            val p = s?.curve ?: CurveParams.fallback
+            val p = ing.curveParams(s)
             ActiveIngestion(ing, s, p, catalog.amplitude(s, ing.dose, ing.doseUnit, ing.route))
         }
         val start = active.minOfOrNull { it.ingestion.ingestionTime } ?: exp.experienceDate

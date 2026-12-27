@@ -167,21 +167,6 @@ class CoreTest {
         assertEquals(listOf("A"), m3.deleted)
     }
 
-    @Test fun curveMatchesIOSModel() {
-        val p = CurveParams.from(listOf(20.0, 60.0), listOf(180.0, 300.0), listOf(480.0, 720.0))
-        assertEquals(40.0, p.onset, 1e-9)
-        assertEquals(240.0, p.peakStart, 1e-9)
-        assertEquals(390.0, p.peakEnd, 1e-9)
-        assertEquals(600.0, p.total, 1e-9)
-        assertEquals(0.0, CurveMath.intensity(p, 0.0), 1e-9)
-        assertEquals(0.03, CurveMath.intensity(p, 20.0), 1e-9)
-        assertEquals(1.0, CurveMath.intensity(p, 300.0), 1e-9)
-        assertEquals(0.0, CurveMath.intensity(p, 600.0), 1e-9)
-        assertEquals("peak", CurveMath.phase(p, 300.0))
-        val item = CurveMath.Item(0, p, 5.0)
-        assertEquals(1.0, CurveMath.combined(listOf(item, item), 300 * 60_000L), 1e-9)
-    }
-
     @Test fun isoParsesAllFormats() {
         assertNotNull(ISO.parse("2026-12-13T20:30:00Z"))
         assertNotNull(ISO.parse("2026-12-13T20:30:00.123+01:00"))

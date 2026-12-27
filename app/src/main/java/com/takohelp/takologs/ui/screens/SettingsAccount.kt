@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -38,10 +40,12 @@ import androidx.navigation.NavHostController
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.L10n
 import com.takohelp.takologs.core.NetError
+import com.takohelp.takologs.core.TrophyEvent
 import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.notify.Reminders
 import com.takohelp.takologs.ui.ChipFlow
+import com.takohelp.takologs.ui.FantasyTheme
 import com.takohelp.takologs.ui.LocalPalette
 import com.takohelp.takologs.ui.NumberStepper
 import com.takohelp.takologs.ui.TakoCard
@@ -53,12 +57,12 @@ import kotlinx.coroutines.launch
 @Composable
 private fun ToggleRow(title: String, subtitle: String? = null, value: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().toggleable(value, role = Role.Switch, onValueChange = onChange), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = p.foreground)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = p.secondary)
         }
-        Switch(value, onChange)
+        Switch(value, null)
     }
 }
 
@@ -75,7 +79,7 @@ fun SettingsScreen(nav: NavHostController) {
     val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching { ctx.contentResolver.openOutputStream(uri)?.use { it.write(app.journal.exportJSON().toByteArray()) } }
-            .onSuccess { message = tl("Journal exporté.", "Journal exported.") }.onFailure { message = tl("Export impossible.", "Export failed.") }
+            .onSuccess { message = tl("Journal exporté.", "Journal exported."); app.trophies.event(TrophyEvent.EXPORT) }.onFailure { message = tl("Export impossible.", "Export failed.") }
     }
     val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -91,6 +95,12 @@ fun SettingsScreen(nav: NavHostController) {
         }.getOrElse { tl("Fichier non reconnu (export TakoLogs ou PsychonautWiki Journal attendu).", "Unrecognised file (TakoLogs or PsychonautWiki Journal export expected).") }
     }
 
+    fun applyTheme(t: FantasyTheme?, hue: Float?) {
+        app.prefs.update { it.copy(fantasy = t?.id ?: "", hue = hue ?: it.hue) }
+        if (s.themeIcon) AppIcons.apply(ctx, t?.id ?: "")
+        app.trophies.event(TrophyEvent.THEME)
+    }
+
     TakoScreen(tl("Réglages", "Settings"), { nav.popBackStack() }) { m ->
         Column(m.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             message?.let { TakoCard(tint = p.accent) { Text(it, color = p.foreground) } }
@@ -100,8 +110,13 @@ fun SettingsScreen(nav: NavHostController) {
             }
             TakoCard {
                 Text(tl("Apparence", "Appearance"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
-                ChipFlow { themePresets.forEach { t -> TakoChip("${t.emoji} ${t.name}", s.hue == t.hue) { app.prefs.update { it.copy(hue = t.hue) } } } }
-                ChipFlow {
+                ChipFlow { themePresets.forEach { t -> TakoChip("${t.emoji} ${t.name}", s.fantasy.isEmpty() && s.hue == t.hue) { applyTheme(null, t.hue) } } }
+                Text(tl("Thèmes complets", "Full themes"), style = MaterialTheme.typography.titleSmall, color = p.foreground)
+                FantasyThemePicker(s.fantasy) { applyTheme(it, null) }
+                ToggleRow(tl("Changer aussi l’icône de l’app", "Also change the app icon"), tl("Selon le lanceur, l’icône peut disparaître de l’écran d’accueil : elle reste dans la liste des apps.", "Depending on your launcher, the icon may leave the home screen: it stays in the app list."), s.themeIcon) { v ->
+                    app.prefs.update { it.copy(themeIcon = v) }; AppIcons.apply(ctx, if (v) s.fantasy else "")
+                }
+                if (s.fantasy.isEmpty()) ChipFlow {
                     listOf("system" to tl("Système", "System"), "light" to tl("Clair", "Light"), "dark" to tl("Sombre", "Dark")).forEach { (k, l) ->
                         TakoChip(l, s.appearance == k) { app.prefs.update { it.copy(appearance = k) } }
                     }
@@ -121,7 +136,7 @@ fun SettingsScreen(nav: NavHostController) {
                 NumberStepper(tl("Rappel « Faire un point » (min)", "“Check in” reminder (min)"), s.checkInReminderMinutes.toDouble(), 15.0, 0.0, 240.0) { v ->
                     app.prefs.update { it.copy(checkInReminderMinutes = v.toInt()) }; Reminders.scheduleSessionReminders(ctx)
                 }
-                if (!Notifier.canPost(ctx)) FilledTonalButton(onClick = { (ctx as? com.takohelp.takologs.MainActivity)?.askNotificationPermission() }) { Text(tl("Autoriser les notifications", "Allow notifications")) }
+                if (!Notifier.canPost(ctx)) FilledTonalButton(onClick = { (ctx as? com.takohelp.takologs.TakoActivity)?.askNotificationPermission() }) { Text(tl("Autoriser les notifications", "Allow notifications")) }
             }
             TakoCard {
                 Text(tl("Accueil", "Home"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
@@ -204,7 +219,7 @@ fun AccountScreen(nav: NavHostController) {
                     }
                     Text(tl("À l’ouverture de l’app et peu après chaque modification.", "When the app opens and shortly after each change."),
                         style = MaterialTheme.typography.labelSmall, color = p.secondary)
-                    Button(onClick = { run { app.account.sync(app.journal) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(tl("Synchroniser maintenant", "Sync now")) }
+                    Button(onClick = { run { if (app.account.sync(app.journal)) app.trophies.event(TrophyEvent.SYNC) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(tl("Synchroniser maintenant", "Sync now")) }
                     TextButton(onClick = { run { app.account.logout() } }) { Text(tl("Se déconnecter", "Sign out"), color = p.danger) }
                 }
             } else {

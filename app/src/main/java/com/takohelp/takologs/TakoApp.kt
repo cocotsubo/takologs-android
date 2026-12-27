@@ -7,6 +7,8 @@ import com.takohelp.takologs.core.JournalStore
 import com.takohelp.takologs.core.PharmacyStore
 import com.takohelp.takologs.core.Prefs
 import com.takohelp.takologs.core.SevrageStore
+import com.takohelp.takologs.core.Trophies
+import com.takohelp.takologs.core.TrophyEvent
 import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.notify.Reminders
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +28,7 @@ class TakoApp : Application() {
     lateinit var pharmacy: PharmacyStore; private set
     lateinit var sevrage: SevrageStore; private set
     lateinit var account: AccountStore; private set
+    lateinit var trophies: Trophies; private set
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var autoSyncJob: Job? = null
@@ -40,6 +43,7 @@ class TakoApp : Application() {
         pharmacy = PharmacyStore(this)
         sevrage = SevrageStore(this)
         account = AccountStore(prefs)
+        trophies = Trophies(this)
         Notifier.createChannels(this)
         journal.onChange = { fromSync ->
             Notifier.updateSession(this)
@@ -64,7 +68,7 @@ class TakoApp : Application() {
             if (wait > 0) delay(wait)
             lastAutoSyncAt = System.currentTimeMillis()
             // Une nouvelle modification annule l'attente, jamais un échange déjà commencé.
-            withContext(NonCancellable) { account.autoSync(journal) }
+            withContext(NonCancellable) { if (account.autoSync(journal)) trophies.event(TrophyEvent.SYNC) }
         }
     }
 

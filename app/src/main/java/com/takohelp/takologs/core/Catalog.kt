@@ -4,6 +4,10 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.ln
+import kotlin.math.log2
+import kotlin.math.max
+import kotlin.math.min
 
 // Catalogue des fiches (mêmes données que l'app iOS : assets/substances.json, issues du site).
 
@@ -43,7 +47,7 @@ data class Substance(
     val emoji: String?,
     val en: JSONObject?,
 ) {
-    val curve: CurveParams get() = CurveParams.from(onsetMin, peakMin, totalMin)
+    val curve: CurveParams get() = curveFor(null)
     val isCustom: Boolean get() = slug.startsWith("custom-")
 
     private fun enStr(k: String) = if (!L10n.isFrench) en?.str(k) else null
@@ -249,6 +253,7 @@ class Catalog(private val context: Context) {
             val c = cats.getJSONObject(k)
             CategoryInfo(c.optString("label"), c.optString("color", "#a87c45"), c.optString("emoji", "•"))
         }
+        PWCurves.load(context.assets.open("pw-durations.json").bufferedReader().use { it.readText() })
         custom = runCatching {
             JSONArray(customFile.readText()).mapObjects { CustomSubstance.from(it) }
         }.getOrDefault(emptyList())
@@ -327,15 +332,37 @@ class Catalog(private val context: Context) {
     fun doseRange(s: Substance?, route: String, unit: String?): DoseRange? {
         if (s == null || s.doses.isEmpty()) return null
         val r = Route.normalize(route)
+        // À voie égale, on préfère une fourchette dont l'unité est la même OU convertible (mg ↔ g ↔ µg).
+        fun compatible(d: DoseRange) = unit == null || convert(1.0, unit, d.unit) != null
         return s.doses.firstOrNull { Route.normalize(it.route) == r && it.unit == unit }
+            ?: s.doses.firstOrNull { Route.normalize(it.route) == r && compatible(it) }
             ?: s.doses.firstOrNull { Route.normalize(it.route) == r }
             ?: s.doses.firstOrNull { it.unit == unit }
+            ?: s.doses.firstOrNull(::compatible)
             ?: s.doses.first()
+    }
+
+    /** Facteur vers le mg pour les unités de masse ; null pour les autres (verre, mL, bouffée…). */
+    private fun massFactor(unit: String): Double? = when (unit.trim().lowercase()) {
+        "µg", "μg", "ug", "mcg", "microgramme", "microgrammes" -> 0.001
+        "mg", "milligramme", "milligrammes" -> 1.0
+        "g", "gramme", "grammes" -> 1000.0
+        "kg" -> 1_000_000.0
+        else -> null
+    }
+
+    /** Dose convertie d'une unité à l'autre ; null si ce n'est pas possible. */
+    fun convert(dose: Double, from: String, to: String): Double? {
+        val a = from.trim().lowercase()
+        val b = to.trim().lowercase()
+        if (a == b || a.isEmpty() || b.isEmpty()) return dose
+        return dose * (massFactor(a) ?: return null) / (massFactor(b) ?: return null)
     }
 
     fun doseLevel(s: Substance?, dose: Double?, unit: String, route: String): DoseLevel? {
         if (dose == null || dose <= 0) return null
         val r = doseRange(s, route, unit) ?: return null
+        val dose = convert(dose, unit, r.unit) ?: return null
         return when {
             r.heavy > 0 && dose >= r.heavy -> DoseLevel.HEAVY
             r.strong > 0 && dose >= r.strong -> DoseLevel.STRONG
@@ -346,12 +373,42 @@ class Catalog(private val context: Context) {
         }
     }
 
-    /** Amplitude relative d'une prise (dose / dose lourde) : sert à pondérer la courbe. */
+    /** Intensité ressentie typique d'une classe à palier égal : rend les courbes comparables entre elles. */
+    private fun perceivedWeight(s: Substance?): Double = when (s?.category) {
+        "psychedelic", "dissociative", "empathogen", "deliriant", "stimulant" -> 1.0
+        "opioid" -> 0.92
+        "cannabinoid" -> 0.85
+        "depressant" -> 0.78
+        "medication" -> 0.65
+        "nootropic" -> 0.45
+        else -> 0.75
+    }
+
+    /**
+     * Amplitude d'une prise, 0…~1,2, sur une échelle absolue (comme iOS) : la dose, convertie dans l'unité de la
+     * fiche, est placée entre les paliers seuil 12 % · léger 30 % · commun 55 % · fort 80 % · lourd 100 %.
+     */
     fun amplitude(s: Substance?, dose: Double?, unit: String, route: String): Double {
-        if (dose == null || dose <= 0) return 0.45
-        val r = doseRange(s, route, unit) ?: return 0.45
-        val ref = listOf(r.heavy, r.strong, r.common).firstOrNull { it > 0 } ?: dose
-        return maxOf(0.12, dose / ref)
+        val unknown = 0.45 * perceivedWeight(s)
+        if (dose == null || dose <= 0) return unknown
+        val r = doseRange(s, route, unit) ?: return unknown
+        val d = convert(dose, unit, r.unit) ?: return unknown
+        val pts = mutableListOf<Pair<Double, Double>>()
+        for (m in listOf(r.threshold to 0.12, r.light to 0.30, r.common to 0.55, r.strong to 0.80, r.heavy to 1.0)) {
+            if (m.first > 0 && m.first > (pts.lastOrNull()?.first ?: 0.0)) pts.add(m)
+        }
+        val first = pts.firstOrNull() ?: return unknown
+        val last = pts.last()
+        val level = when {
+            d <= first.first -> first.second * d / first.first
+            d >= last.first -> min(1.25, last.second + 0.2 * log2(d / last.first))
+            else -> {
+                val i = pts.indexOfLast { d >= it.first }
+                val (a, b) = pts[i] to pts[i + 1]
+                a.second + ln(d / a.first) / ln(b.first / a.first) * (b.second - a.second)
+            }
+        }
+        return max(0.03, level * perceivedWeight(s))
     }
 
     fun curveFor(name: String): CurveParams = find(name)?.curve ?: CurveParams.fallback

@@ -48,7 +48,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -72,8 +76,12 @@ import kotlin.math.sin
 
 /** Fond « aurore » animé (taches de couleur du thème), figé si l'utilisateur réduit les animations. */
 @Composable
-fun AuroraBackground(reduceMotion: Boolean, content: @Composable () -> Unit) {
+fun AuroraBackground(reduceMotion: Boolean, fantasy: FantasyTheme? = null, content: @Composable () -> Unit) {
     val p = LocalPalette.current
+    if (fantasy != null) {
+        Box(Modifier.fillMaxSize().background(p.background)) { ThemeScene(fantasy, reduceMotion); content() }
+        return
+    }
     val t = if (reduceMotion) 0f else {
         val inf = rememberInfiniteTransition(label = "aurora")
         val v by inf.animateFloat(0f, 6.2832f, infiniteRepeatable(tween(26_000, easing = LinearEasing), RepeatMode.Restart), label = "t")
@@ -102,6 +110,41 @@ fun Modifier.fadeIn(reduceMotion: Boolean = false, delayMs: Int = 0): Modifier {
     return graphicsLayer { alpha = a.value; translationY = (1 - a.value) * 24f }
 }
 
+/**
+ * Matière d'une carte selon le thème : carte translucide d'origine, fenêtre 1 bit à ombre dure (Rétro),
+ * bloc de page (Encyclopédie), papier à double filet doré (Archives) ou simple filet (Futuriste).
+ */
+fun Modifier.cardSurface(p: Palette, radius: Dp, tint: Color? = null): Modifier {
+    fun shape(max: Dp) = RoundedCornerShape(minOf(radius, max))
+    return when (p.surface) {
+        Surface.GLASS -> shape(radius).let { s ->
+            clip(s).background(if (tint != null) p.background.copy(alpha = if (p.menu != null) 0.78f else 0f) else Color.Transparent)
+                .background(if (tint != null) tint.copy(alpha = if (p.isDark) 0.22f else 0.16f) else p.card)
+                .border(1.dp, Color.White.copy(alpha = if (p.isDark) 0.08f else 0.55f), s)
+        }
+        Surface.PIXEL -> shape(5.dp).let { s ->
+            drawBehind { drawRoundRect(Color.Black, Offset(3.dp.toPx(), 3.dp.toPx()), size, CornerRadius(minOf(radius, 5.dp).toPx())) }
+                .clip(s).background(Color.White).background((tint ?: Color.Transparent).copy(alpha = if (tint != null) 0.14f else 0f)).border(2.dp, Color.Black, s)
+        }
+        Surface.WIKI -> shape(10.dp).let { s ->
+            shadow(3.dp, s, spotColor = Color(0x331D1F2B), ambientColor = Color(0x221D1F2B)).background(Color.White)
+                .background((tint ?: Color.Transparent).copy(alpha = if (tint != null) 0.10f else 0f)).border(1.dp, Color(0xFFD3D6E4), s)
+        }
+        Surface.ARCHIVE -> shape(6.dp).let { s ->
+            clip(s).background(Brush.verticalGradient(listOf(Color(0xFF241D13), Color(0xFF18130C)))).background((tint ?: Color.Transparent).copy(alpha = if (tint != null) 0.14f else 0f))
+                .border(1.dp, Color(0xBF8A7046), s)
+                .drawBehind {
+                    val i = 3.5.dp.toPx()
+                    drawRoundRect(Color(0x478A7046), Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), CornerRadius(3.dp.toPx()), Stroke(0.6.dp.toPx()))
+                }
+        }
+        Surface.CLEAR -> shape(radius).let { s ->
+            clip(s).background((tint ?: Color.Transparent).copy(alpha = if (tint != null) 0.10f else 0f))
+                .border(0.8.dp, Brush.linearGradient(listOf(p.foreground.copy(alpha = 0.30f), p.foreground.copy(alpha = 0.06f), p.accent.copy(alpha = 0.24f))), s)
+        }
+    }
+}
+
 @Composable
 fun TakoCard(
     modifier: Modifier = Modifier,
@@ -111,13 +154,10 @@ fun TakoCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(24.dp)
     Column(
         modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(if (tint != null) tint.copy(alpha = if (p.isDark) 0.22f else 0.16f) else p.card)
-            .border(1.dp, (if (p.isDark) Color.White else Color.White).copy(alpha = if (p.isDark) 0.08f else 0.55f), shape)
+            .cardSurface(p, 24.dp, tint)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -312,7 +352,7 @@ fun KeyValue(label: String, value: String) {
 fun StatTile(value: String, label: String, modifier: Modifier = Modifier, color: Color? = null) {
     val p = LocalPalette.current
     Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(p.card).padding(12.dp),
+        modifier.cardSurface(p, 20.dp).padding(12.dp),
         horizontalAlignment = Alignment.Start,
     ) {
         Text(value, style = MaterialTheme.typography.headlineSmall, color = color ?: p.accent)

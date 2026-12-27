@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -90,7 +91,7 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fadeIn(settings.reduceMotion)) {
-                Image(painterResource(R.drawable.logo_glyph), null, Modifier.size(44.dp))
+                Image(painterResource(R.drawable.logo_glyph), null, Modifier.size(44.dp), colorFilter = ColorFilter.tint(p.foreground))
                 Column(Modifier.padding(start = 10.dp)) {
                     Text("TakoLogs", style = MaterialTheme.typography.headlineMedium, color = p.foreground)
                     Text(
@@ -125,14 +126,14 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
                         style = MaterialTheme.typography.labelSmall, color = p.secondary)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { nav.navigate("add?exp=${live.experience.id}&slug=") }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Add, null); Text(tl(" Prise", " Dose"))
+                    Button(onClick = { nav.navigate("add?exp=${live.experience.id}&slug=") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        Icon(Icons.Default.Add, null); Text(tl(" Prise", " Dose"), maxLines = 1, softWrap = false)
                     }
-                    FilledTonalButton(onClick = { nav.navigate("note/${live.experience.id}") }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.EditNote, null); Text(" Note")
+                    FilledTonalButton(onClick = { nav.navigate("note/${live.experience.id}") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        Icon(Icons.Default.EditNote, null); Text(" Note", maxLines = 1, softWrap = false)
                     }
-                    FilledTonalButton(onClick = { nav.navigate("checkin/${live.experience.id}") }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Favorite, null); Text(tl(" Point", " Check"))
+                    FilledTonalButton(onClick = { nav.navigate("checkin/${live.experience.id}") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        Icon(Icons.Default.Favorite, null); Text(tl(" Point", " Check"), maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -207,7 +208,7 @@ private fun QuickAction(emoji: String, label: String, modifier: Modifier, onClic
     TakoCard(modifier = modifier, onClick = onClick, padding = 10.dp) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(emoji, fontSize = 22.sp)
-            Text(label, style = MaterialTheme.typography.labelMedium, color = p.foreground, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = p.foreground, maxLines = 1, softWrap = false)
         }
     }
 }

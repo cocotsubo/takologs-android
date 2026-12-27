@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -47,7 +48,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(painterResource(R.drawable.logo_glyph), null, Modifier.size(110.dp).fadeIn())
+        Image(painterResource(R.drawable.logo_glyph), null, Modifier.size(110.dp).fadeIn(), colorFilter = ColorFilter.tint(p.foreground))
         Text("TakoLogs", style = MaterialTheme.typography.displaySmall, color = p.foreground)
         Text(
             tl("Ton journal de réduction des risques : sessions, courbes estimées, mélanges à risque, rappels. Sans compte, tout reste sur ton téléphone.",

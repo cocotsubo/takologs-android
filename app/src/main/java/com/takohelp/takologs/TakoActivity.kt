@@ -13,7 +13,7 @@ import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.notify.Reminders
 import com.takohelp.takologs.ui.TakoRoot
 
-class MainActivity : ComponentActivity() {
+class TakoActivity : ComponentActivity() {
     /** Lien profond en attente (raccourci de l'icône, notification) : consommé par la navigation. */
     val pendingLink = mutableStateOf<String?>(null)
 

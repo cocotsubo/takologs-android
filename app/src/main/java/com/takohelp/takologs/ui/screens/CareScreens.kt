@@ -36,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -61,6 +62,7 @@ import com.takohelp.takologs.core.PharmacyItem
 import com.takohelp.takologs.core.SevrageEntry
 import com.takohelp.takologs.core.SevrageGoal
 import com.takohelp.takologs.core.fmtNumber
+import com.takohelp.takologs.core.TrophyEvent
 import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.ui.ChipFlow
 import com.takohelp.takologs.ui.EmptyState
@@ -189,7 +191,7 @@ fun PharmacyEditScreen(nav: NavHostController, id: String?) {
                     }
                 }
             }
-            Button(onClick = { app.pharmacy.upsert(item.copy(name = item.name.trim())); nav.popBackStack() }, enabled = item.name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { app.pharmacy.upsert(item.copy(name = item.name.trim())); app.trophies.event(TrophyEvent.PHARMACY_ADD); nav.popBackStack() }, enabled = item.name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                 Text(tl("Enregistrer", "Save"))
             }
             if (existing != null) TextButton(onClick = { confirmDelete = true }) { Text(tl("Supprimer", "Delete"), color = p.danger) }
@@ -335,7 +337,7 @@ private fun GoalDialog(goal: SevrageGoal, journal: List<com.takohelp.takologs.co
                 if (exists) TextButton(onClick = { app.sevrage.deleteGoal(g.id); onDismiss() }) { Text(tl("Supprimer l’objectif et son journal", "Delete goal and its log"), color = p.danger) }
             }
         },
-        confirmButton = { TextButton(onClick = { app.sevrage.upsertGoal(g.copy(substance = g.substance.trim())); onDismiss() }, enabled = g.substance.isNotBlank()) { Text(tl("Enregistrer", "Save")) } },
+        confirmButton = { TextButton(onClick = { app.sevrage.upsertGoal(g.copy(substance = g.substance.trim())); app.trophies.event(TrophyEvent.GOAL); onDismiss() }, enabled = g.substance.isNotBlank()) { Text(tl("Enregistrer", "Save")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tl("Annuler", "Cancel")) } },
     )
 }
@@ -422,6 +424,7 @@ fun ToleranceScreen(nav: NavHostController) {
 
 @Composable
 fun ResourcesScreen(nav: NavHostController) {
+    LaunchedEffect(Unit) { TakoApp.instance.trophies.event(TrophyEvent.RESOURCES_READ) }
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val list = remember {

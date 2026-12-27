@@ -16,22 +16,103 @@
         android:theme="@style/Theme.TakoLogs">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".TakoActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="takologs" />
             </intent-filter>
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Une entrée de lanceur par icône ; l'app n'en active qu'une à la fois (AppIcons).
+             L'entrée par défaut garde le nom .MainActivity : l'icône posée avec les versions 50 reste en place. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:targetActivity=".TakoActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconRetro"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_retro"
+            android:roundIcon="@mipmap/icon_retro">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconLeopard"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_leopard"
+            android:roundIcon="@mipmap/icon_leopard">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconEncyclo"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_encyclo"
+            android:roundIcon="@mipmap/icon_encyclo">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconArchives"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_archives"
+            android:roundIcon="@mipmap/icon_archives">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconFutur"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_futur"
+            android:roundIcon="@mipmap/icon_futur">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
 
         <receiver android:name=".notify.ReminderReceiver" android:exported="false" />
         <receiver android:name=".notify.BootReceiver" android:exported="false">

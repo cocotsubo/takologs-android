@@ -9,7 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.takohelp.takologs.MainActivity
+import com.takohelp.takologs.TakoActivity
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.Ingestion
 import com.takohelp.takologs.core.L10n
@@ -67,7 +67,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(800)
     }
 
-    private fun back(sc: ActivityScenario<MainActivity>) {
+    private fun back(sc: ActivityScenario<TakoActivity>) {
         sc.onActivity { a -> a.onBackPressedDispatcher.onBackPressed() }
         compose.mainClock.advanceTimeBy(1500)
         compose.waitForIdle()
@@ -75,7 +75,7 @@ class ScreenshotTest {
 
     @Test fun captureMainScreens() {
         compose.mainClock.autoAdvance = false
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(TakoActivity::class.java).use {
             shot("01-accueil")
             tap("Logs"); shot("02-logs")
             tap("Soirée chez Sam"); shot("03-session")
@@ -95,7 +95,7 @@ class ScreenshotTest {
 
     @Test fun captureAddIngestion() {
         compose.mainClock.autoAdvance = false
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(TakoActivity::class.java).use {
             tap("Prise"); shot("11-ajout-prise")
         }
     }

@@ -14,6 +14,10 @@ data class Settings(
     val onboarded: Boolean = false,
     /** Teinte 0…360 ; -1 = mono. */
     val hue: Float = 36f,
+    /** Thème complet (« retro », « leopard »…) ; vide = teinte simple. */
+    val fantasy: String = "",
+    /** Icône de l'app assortie au thème complet. */
+    val themeIcon: Boolean = false,
     /** "system", "light", "dark" */
     val appearance: String = "system",
     val sessionGapHours: Double = 12.0,
@@ -61,6 +65,8 @@ class Prefs(context: Context) {
         name = sp.getString("name", "") ?: "",
         onboarded = sp.getBoolean("onboarded", false),
         hue = sp.getFloat("hue", 36f),
+        fantasy = sp.getString("fantasy", "") ?: "",
+        themeIcon = sp.getBoolean("themeIcon", false),
         appearance = sp.getString("appearance", "system") ?: "system",
         sessionGapHours = sp.getFloat("sessionGapHours", 12f).toDouble(),
         curveSubstanceColors = sp.getBoolean("curveSubstanceColors", true),
@@ -80,6 +86,7 @@ class Prefs(context: Context) {
         _settings.value = s
         sp.edit()
             .putString("name", s.name).putBoolean("onboarded", s.onboarded).putFloat("hue", s.hue)
+            .putString("fantasy", s.fantasy).putBoolean("themeIcon", s.themeIcon)
             .putString("appearance", s.appearance).putFloat("sessionGapHours", s.sessionGapHours.toFloat())
             .putBoolean("curveSubstanceColors", s.curveSubstanceColors).putBoolean("aiJournalConsent", s.aiJournalConsent)
             .putBoolean("ongoingNotification", s.ongoingNotification).putInt("noteReminderMinutes", s.noteReminderMinutes)

@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +41,7 @@ import androidx.navigation.NavHostController
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.Ingestion
 import com.takohelp.takologs.core.L10n
+import com.takohelp.takologs.core.TrophyEvent
 import com.takohelp.takologs.core.fmtNumber
 import com.takohelp.takologs.core.norm
 import com.takohelp.takologs.core.tl
@@ -63,6 +65,7 @@ fun MoreScreen(nav: NavHostController, outer: PaddingValues) {
         Triple("💊", tl("Ma pharmacie", "My pharmacy"), "pharmacy"),
         Triple("🌱", tl("Sevrage et objectifs", "Quitting & goals"), "sevrage"),
         Triple("⏳", tl("Tolérance", "Tolerance"), "tolerance"),
+        Triple("🏆", tl("Trophées", "Trophies"), "trophies"),
         Triple("🆘", tl("Urgences et ressources", "Emergency & resources"), "resources"),
         Triple("👤", tl("Compte et synchronisation", "Account & sync"), "account"),
         Triple("⚙️", tl("Réglages", "Settings"), "settings"),
@@ -99,6 +102,7 @@ fun StatsScreen(nav: NavHostController) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val db by app.journal.db.collectAsState()
+    LaunchedEffect(Unit) { app.trophies.event(TrophyEvent.STATS) }
     var periodDays by remember { mutableIntStateOf(90) }
     val now = System.currentTimeMillis()
     val ings: List<Ingestion> = remember(db, periodDays) {

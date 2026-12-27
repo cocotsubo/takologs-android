@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -33,7 +34,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.takohelp.takologs.MainActivity
+import com.takohelp.takologs.TakoActivity
 import com.takohelp.takologs.R
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.tl
@@ -57,13 +58,15 @@ import com.takohelp.takologs.ui.screens.StatsScreen
 import com.takohelp.takologs.ui.screens.SubstanceScreen
 import com.takohelp.takologs.ui.screens.SubstancesScreen
 import com.takohelp.takologs.ui.screens.ToleranceScreen
+import com.takohelp.takologs.ui.screens.TrophiesScreen
+import com.takohelp.takologs.ui.screens.TrophyCelebration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private data class Tab(val route: String, val label: () -> String, val icon: @Composable () -> Unit)
 
 @Composable
-fun TakoRoot(activity: MainActivity) {
+fun TakoRoot(activity: TakoActivity) {
     val app = TakoApp.instance
     val settings by app.prefs.settings.collectAsState()
     var catalogReady by remember { mutableStateOf(app.catalog.isLoaded) }
@@ -73,21 +76,22 @@ fun TakoRoot(activity: MainActivity) {
         app.account.validateSession()
     }
 
-    TakoTheme(settings.hue, settings.appearance) {
-        AuroraBackground(settings.reduceMotion) {
+    val fantasy = FantasyTheme.find(settings.fantasy)
+    TakoTheme(settings.hue, settings.appearance, fantasy) {
+        AuroraBackground(settings.reduceMotion, fantasy) {
             when {
                 !catalogReady -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Image(painterResource(R.drawable.logo_glyph), "TakoLogs", Modifier.size(96.dp).fadeIn(settings.reduceMotion))
+                    Image(painterResource(R.drawable.logo_glyph), "TakoLogs", Modifier.size(96.dp).fadeIn(settings.reduceMotion), colorFilter = ColorFilter.tint(LocalPalette.current.foreground))
                 }
                 !settings.onboarded -> OnboardingScreen(onDone = { activity.askNotificationPermission() })
-                else -> MainNav(activity)
+                else -> { MainNav(activity); TrophyCelebration() }
             }
         }
     }
 }
 
 @Composable
-private fun MainNav(activity: MainActivity) {
+private fun MainNav(activity: TakoActivity) {
     val nav = rememberNavController()
     val p = LocalPalette.current
     val link by activity.pendingLink
@@ -102,7 +106,7 @@ private fun MainNav(activity: MainActivity) {
         Tab("substances", { "Substances" }) { Icon(Icons.Default.Science, null) },
         Tab("chat", { "Tako" }) { Icon(Icons.Default.AutoAwesome, null) },
         Tab("more", { tl("Plus", "More") }) {
-            Image(painterResource(R.drawable.logo_glyph), null, Modifier.size(26.dp))
+            Icon(painterResource(R.drawable.logo_glyph), null, Modifier.size(26.dp))
         },
     )
     val entry by nav.currentBackStackEntryAsState()
@@ -110,7 +114,7 @@ private fun MainNav(activity: MainActivity) {
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
-            if (tabs.any { it.route == current }) NavigationBar(containerColor = p.card.copy(alpha = 0.94f)) {
+            if (tabs.any { it.route == current }) NavigationBar(containerColor = p.menu ?: p.card.copy(alpha = 0.94f)) {
                 tabs.forEach { t ->
                     NavigationBarItem(
                         selected = current == t.route,
@@ -143,6 +147,7 @@ private fun MainNav(activity: MainActivity) {
             composable("custom?id={id}&name={name}") { CustomSubstanceScreen(nav, it.arguments?.getString("id"), it.arguments?.getString("name")) }
             composable("note/{exp}?note={note}") { NoteScreen(nav, it.arguments?.getString("exp") ?: "", it.arguments?.getString("note")) }
             composable("checkin/{exp}") { CheckInScreen(nav, it.arguments?.getString("exp") ?: "") }
+            composable("trophies") { TrophiesScreen(nav) }
             composable("stats") { StatsScreen(nav) }
             composable("pharmacy") { PharmacyScreen(nav) }
             composable("pharmacy/edit?id={id}") { PharmacyEditScreen(nav, it.arguments?.getString("id")) }
@@ -168,6 +173,8 @@ fun handleLink(nav: NavHostController, link: String) {
         path == "new" -> nav.navigate("session/${app.journal.newSession().id}")
         path == "stats" -> nav.navigate("stats")
         path == "pharmacy" -> nav.navigate("pharmacy")
+        path == "trophies" || path == "settings" -> nav.navigate(path)
+        path.startsWith("substance/") -> nav.navigate(path)
         path.startsWith("session/") -> app.journal.experience(path.removePrefix("session/"))?.let { nav.navigate("session/${it.id}") }
     }
 }
