@@ -40,7 +40,7 @@ class ScreenshotTest {
         Locale.setDefault(Locale.FRANCE)
         L10n.isFrench = true
         app = ApplicationProvider.getApplicationContext()
-        app.prefs.update { it.copy(onboarded = true, name = "Alex", reduceMotion = true) }
+        app.prefs.update { it.copy(onboarded = true, tour = 60, name = "Alex", reduceMotion = true) }
         app.ensureCatalog()
         val now = System.currentTimeMillis()
         val h = 3_600_000L

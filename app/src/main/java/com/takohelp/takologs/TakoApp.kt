@@ -8,6 +8,7 @@ import com.takohelp.takologs.core.JournalStore
 import com.takohelp.takologs.core.PharmacyStore
 import com.takohelp.takologs.core.Prefs
 import com.takohelp.takologs.core.SevrageStore
+import com.takohelp.takologs.core.BlogStore
 import com.takohelp.takologs.core.CallCenter
 import com.takohelp.takologs.core.SalonStore
 import com.takohelp.takologs.ui.PhoneCallDevice
@@ -47,6 +48,7 @@ class TakoApp : Application() {
     /** Appels chiffrés ; tout se passe sur le fil principal. */
     val calls by lazy { CallCenter(chat, socialApi, CoroutineScope(SupervisorJob() + Dispatchers.Main), WebCallEngine(this), PhoneCallDevice(this)) }
     val salon by lazy { SalonStore(this, socialApi) }
+    val blog by lazy { BlogStore(this) }
     val wallpapers by lazy { Wallpapers(this) }
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -145,6 +145,11 @@ fun SettingsScreen(nav: NavHostController) {
                 }
             }
             TakoCard {
+                Text(tl("Découvrir", "Discover"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
+                FilledTonalButton(onClick = { nav.navigate("tour") }, modifier = Modifier.fillMaxWidth()) { Text(tl("Revoir la présentation de la 60.0", "Replay the 60.0 tour")) }
+                FilledTonalButton(onClick = { app.prefs.update { it.copy(onboarded = false) } }, modifier = Modifier.fillMaxWidth()) { Text(tl("Revoir l’écran de bienvenue", "Replay the welcome screen")) }
+            }
+            TakoCard {
                 Text(tl("Données", "Data"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
                 Text(tl("Sans compte, ton journal est stocké uniquement sur ce téléphone (exclu des sauvegardes automatiques). Avec un compte, il est aussi synchronisé avec le serveur TakoLogs. Exporte-le pour le garder ou le transférer sur iPhone.",
                     "Without an account, your journal is stored only on this phone (excluded from automatic backups). With an account, it is also synced with the TakoLogs server. Export it to keep it or move it to an iPhone."),

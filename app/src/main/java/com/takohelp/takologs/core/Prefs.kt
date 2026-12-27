@@ -36,6 +36,8 @@ data class Settings(
     val homeHidden: Set<String> = emptySet(),
     /** Synchronise le journal au lancement et après chaque modification quand un compte est connecté. */
     val autoSync: Boolean = true,
+    /** Dernière présentation de version vue. */
+    val tour: Int = 0,
 )
 
 class Prefs(context: Context) {
@@ -82,6 +84,7 @@ class Prefs(context: Context) {
         reduceMotion = sp.getBoolean("reduceMotion", false),
         homeHidden = sp.getStringSet("homeHidden", emptySet())!!.toSet(),
         autoSync = sp.getBoolean("autoSync", true),
+        tour = sp.getInt("tour", 0),
     )
 
     fun update(f: (Settings) -> Settings) {
@@ -96,6 +99,7 @@ class Prefs(context: Context) {
             .putInt("checkInReminderMinutes", s.checkInReminderMinutes).putString("serverUrl", s.serverUrl)
             .putLong("lastSync", s.lastSync).putBoolean("reduceMotion", s.reduceMotion)
             .putStringSet("homeHidden", s.homeHidden).putBoolean("autoSync", s.autoSync)
+            .putInt("tour", s.tour)
             .apply()
     }
 

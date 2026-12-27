@@ -14,8 +14,8 @@ android {
         applicationId = "com.takohelp.takologs"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5010
-        versionName = "50.1"
+        versionCode = 6000
+        versionName = "60.0"
     }
 
     buildTypes {

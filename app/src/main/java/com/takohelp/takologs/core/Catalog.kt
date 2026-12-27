@@ -418,8 +418,20 @@ class Catalog(private val context: Context) {
     enum class Level { DANGEROUS, CAUTION }
     data class Interaction(val a: String, val b: String, val level: Level, val note: String)
 
-    private fun matches(text: String, other: Substance): Boolean {
+    /** Naloxone, naltrexone, nalméfène : ils bloquent les opioïdes, ils n'en sont pas. */
+    private fun isAntagonist(s: Substance): Boolean = "antagoniste opioid" in norm(s.chemicalClass)
+    /** Opioïdes et associations qui en contiennent (Codoliprane, Izalgi…). */
+    private fun isOpioid(s: Substance): Boolean = !isAntagonist(s) &&
+        (s.category == "opioid" || (s.category == "medication" && "opioid" in norm(s.psychoactiveClass + " " + s.chemicalClass)))
+    /** Benzodiazépines ; « Benzodiazépine / Alcool / GABAergique » est un regroupement, et l'olanzapine (thiéno-) un neuroleptique. */
+    private fun isBenzo(s: Substance): Boolean = norm(s.chemicalClass).let { "benzodiazepine" in it && "/" !in it && "thieno" !in it }
+
+    private fun matches(text: String, from: Substance, other: Substance): Boolean {
         val n = norm(text)
+        // « Autres médicaments contenant du paracétamol » ne vise pas tous les médicaments.
+        if ("contenant du paracetamol" in n) return norm("${other.name} ${other.aliases} ${other.summary}").let { "paracetamol" in it }
+        // Une famille citée vise tous ses membres, pas seulement ceux qui en portent le nom.
+        if (!isAntagonist(from) && (("opioid" in n && isOpioid(other)) || ("benzo" in n && isBenzo(other)))) return true
         val cands = listOf(other.name, other.en?.str("name") ?: "") + other.aliases + listOf(categoryLabel(other.category), other.displayClass)
         return cands.any { it.isNotEmpty() && n.contains(norm(it)) }
     }
@@ -432,19 +444,21 @@ class Catalog(private val context: Context) {
         if (norm(a) == norm(b)) return null
         val sa = find(a)
         val sb = find(b)
+        // L'antidote des surdoses d'opioïdes ne doit jamais être déconseillé.
+        if (sa?.slug == "naloxone" || sb?.slug == "naloxone") return null
         var best: Interaction? = null
         fun offer(level: Level, note: String) {
             if (best?.level == Level.DANGEROUS) return
             if (best == null || level == Level.DANGEROUS) best = Interaction(a, b, level, note)
         }
-        fun hit(e: String, other: Substance?, otherName: String) = other?.let { matches(e, it) } ?: matchesUnknown(e, otherName)
+        fun hit(e: String, from: Substance, other: Substance?, otherName: String) = other?.let { matches(e, from, it) } ?: matchesUnknown(e, otherName)
         sa?.let { s ->
-            s.interactionsDangerous.filter { hit(it, sb, b) }.forEach { offer(Level.DANGEROUS, it) }
-            s.interactionsCaution.filter { hit(it, sb, b) }.forEach { offer(Level.CAUTION, it) }
+            s.interactionsDangerous.filter { hit(it, s, sb, b) }.forEach { offer(Level.DANGEROUS, it) }
+            s.interactionsCaution.filter { hit(it, s, sb, b) }.forEach { offer(Level.CAUTION, it) }
         }
         sb?.let { s ->
-            s.interactionsDangerous.filter { hit(it, sa, a) }.forEach { offer(Level.DANGEROUS, it) }
-            s.interactionsCaution.filter { hit(it, sa, a) }.forEach { offer(Level.CAUTION, it) }
+            s.interactionsDangerous.filter { hit(it, s, sa, a) }.forEach { offer(Level.DANGEROUS, it) }
+            s.interactionsCaution.filter { hit(it, s, sa, a) }.forEach { offer(Level.CAUTION, it) }
         }
         return best
     }

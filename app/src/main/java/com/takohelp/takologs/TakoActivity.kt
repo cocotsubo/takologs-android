@@ -17,6 +17,8 @@ import com.takohelp.takologs.ui.TakoRoot
 class TakoActivity : ComponentActivity() {
     /** Lien profond en attente (raccourci de l'icône, notification) : consommé par la navigation. */
     val pendingLink = mutableStateOf<String?>(null)
+    /** Page demandée depuis la présentation de version. */
+    val pendingPage = mutableStateOf<String?>(null)
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         Notifier.updateSession(this)

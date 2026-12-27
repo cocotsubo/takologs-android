@@ -125,4 +125,24 @@ class IntakeTest {
         assertTrue(drawn > 400)
         assertNotNull(table.optJSONObject("mdma"))
     }
+
+    /** Les antalgiques qui associent un opioïde doivent alerter comme lui. */
+    @Test fun combinedPainkillersWarnLikeOpioids() {
+        for (slug in listOf("codoliprane", "dafalgan-codeine", "ixprim", "izalgi", "klipal-codeine", "lamaline", "neo-codion", "prontalgine")) {
+            val s = app.catalog.substance(slug)!!
+            assertTrue(slug, s.category == "medication" && s.riskNotes.isNotEmpty())
+            for (other in listOf("Alcool", "Alprazolam", "GHB", "Morphine")) {
+                val i = app.catalog.interactions(listOf(s.name, other)).firstOrNull()
+                assertEquals("$slug + $other", Catalog.Level.DANGEROUS, i?.level)
+            }
+        }
+        fun level(a: String, b: String) = app.catalog.interactions(listOf(a, b)).firstOrNull()?.level
+        // Benzodiazépine et opioïde : dans les deux sens, quelle que soit la fiche qui le dit.
+        for (b in listOf("Alprazolam", "Bromazépam", "Oxazépam")) for (o in listOf("Morphine", "Tramadol", "Codeine phosphate")) assertEquals("$b + $o", Catalog.Level.DANGEROUS, level(b, o))
+        // L'antidote ne doit jamais être déconseillé.
+        for (x in listOf("Alcool", "Alprazolam", "GHB", "Morphine", "Izalgi")) assertNull("Naloxone + $x", level("Naloxone", x))
+        // Paracétamol en double, mais pas tous les médicaments.
+        assertEquals(Catalog.Level.CAUTION, level("Codoliprane", "Paracétamol"))
+        assertNull(level("Codoliprane", "Ibuprofène"))
+    }
 }

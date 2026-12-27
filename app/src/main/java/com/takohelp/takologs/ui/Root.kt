@@ -43,11 +43,16 @@ import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.ui.screens.AccountScreen
 import com.takohelp.takologs.ui.screens.AddIngestionScreen
+import com.takohelp.takologs.ui.screens.BlogPostScreen
+import com.takohelp.takologs.ui.screens.BlogScreen
 import com.takohelp.takologs.ui.screens.CallOverlay
 import com.takohelp.takologs.ui.screens.ChatInfoScreen
 import com.takohelp.takologs.ui.screens.ChatScreen
 import com.takohelp.takologs.ui.screens.CheckInScreen
 import com.takohelp.takologs.ui.screens.ContactCardScreen
+import com.takohelp.takologs.ui.screens.FirstTour
+import com.takohelp.takologs.ui.screens.TOUR_VERSION
+import com.takohelp.takologs.ui.screens.TourScreen
 import com.takohelp.takologs.ui.screens.ContactsScreen
 import com.takohelp.takologs.ui.screens.ConversationScreen
 import com.takohelp.takologs.ui.screens.CustomSubstanceScreen
@@ -104,6 +109,8 @@ fun TakoRoot(activity: TakoActivity) {
                     Image(painterResource(R.drawable.logo_glyph), "TakoLogs", Modifier.size(96.dp).fadeIn(settings.reduceMotion), colorFilter = ColorFilter.tint(LocalPalette.current.foreground))
                 }
                 !settings.onboarded -> OnboardingScreen(onDone = { activity.askNotificationPermission() })
+                // Un lien ou une notification attend la fin de la présentation.
+                settings.tour < TOUR_VERSION -> { FirstTour { activity.pendingPage.value = it }; CallOverlay() }
                 else -> { MainNav(activity); TrophyCelebration(); CallOverlay() }
             }
         }
@@ -120,6 +127,12 @@ private fun MainNav(activity: TakoActivity) {
         val l = link ?: return@LaunchedEffect
         activity.pendingLink.value = null
         handleLink(nav, l)
+    }
+    val page by activity.pendingPage
+    LaunchedEffect(page) {
+        val r = page ?: return@LaunchedEffect
+        activity.pendingPage.value = null
+        nav.navigate(r)
     }
     val tabs = listOf(
         Tab("home", { tl("Accueil", "Home") }) { Icon(Icons.Default.Home, null) },
@@ -195,6 +208,9 @@ private fun MainNav(activity: TakoActivity) {
             composable("settings") { SettingsScreen(nav) }
             composable("account") { AccountScreen(nav) }
             composable("resources") { ResourcesScreen(nav) }
+            composable("tour") { TourScreen({ nav.popBackStack() }) { r -> nav.navigate(r) } }
+            composable("blog") { BlogScreen(nav) }
+            composable("blog/{slug}") { BlogPostScreen(nav, it.arguments?.getString("slug") ?: "") }
         }
     }
 }
@@ -222,7 +238,8 @@ fun handleLink(nav: NavHostController, link: String) {
         path == "new" -> nav.navigate("session/${app.journal.newSession().id}")
         path == "stats" -> nav.navigate("stats")
         path == "pharmacy" -> nav.navigate("pharmacy")
-        path == "trophies" || path == "settings" -> nav.navigate(path)
+        path == "trophies" || path == "settings" || path == "blog" -> nav.navigate(path)
+        path.startsWith("blog/") -> nav.navigate("blog/" + path.removePrefix("blog/").filter { it.isLetterOrDigit() || it in "-_" })
         path.startsWith("substance/") -> nav.navigate(path)
         path.startsWith("session/") -> app.journal.experience(path.removePrefix("session/"))?.let { nav.navigate("session/${it.id}") }
     }

@@ -53,7 +53,7 @@ import com.takohelp.takologs.ui.TakoScreen
 import java.time.Instant
 import java.time.ZoneId
 
-private val units = listOf("mg", "µg", "g", "ml", "cl", "verre", "taffe", "comprimé", "goutte", "UI")
+private val units = listOf("mg", "µg", "g", "ml", "cl", "verre", "taffe", "comprimé", "gélule", "goutte", "UI")
 
 @Composable
 fun AddIngestionScreen(nav: NavHostController, expArg: String?, slugArg: String?) {
@@ -80,7 +80,8 @@ fun AddIngestionScreen(nav: NavHostController, expArg: String?, slugArg: String?
         val last = app.prefs.lastDose(name)
         val r = s?.doses?.firstOrNull()
         route = last?.third ?: r?.route?.let { Route.normalize(it) } ?: "Orale"
-        unit = last?.second ?: r?.unit ?: "mg"
+        // Médicaments en association (Izalgi, Lamaline…) : on compte en gélules ou en comprimés.
+        unit = last?.second ?: r?.unit ?: if (s?.category == "medication") { if ("gélule" in s.summary.lowercase()) "gélule" else "comprimé" } else "mg"
         doseText = ""
     }
     androidx.compose.runtime.LaunchedEffect(Unit) { picked?.let { choose(it) } }
