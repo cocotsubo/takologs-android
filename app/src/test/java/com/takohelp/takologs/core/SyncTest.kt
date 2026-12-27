@@ -65,6 +65,23 @@ class SyncTest {
         assertEquals("gardé", again.experiences.first().ingestions.first().extra.getString("futur"))
     }
 
+    /** Une prise supprimée puis réimportée depuis une sauvegarde ne doit pas disparaître à la synchro suivante. */
+    @Test fun importedBackupSurvivesSyncEvenAfterDeletions() {
+        server.journal = JSONObject().put("experiences", JSONArray(listOf(session("S1", "A", "B"))))
+        assertTrue(sync())
+        val backup = app.journal.exportJSON()
+        app.journal.deleteIngestion("A")
+        app.journal.deleteExperience("S1")
+        assertTrue(sync())
+        assertEquals(0, app.journal.allIngestions.size)
+
+        assertEquals(1, app.journal.importText(backup))
+        assertTrue(sync())
+        assertTrue(sync())
+        assertEquals(2, app.journal.allIngestions.size)
+        assertEquals(setOf(app.journal.db.value.experiences.single().id), app.journal.allIngestions.map { it.experienceId }.toSet())
+    }
+
     @Test fun localChangesGoUpWithoutLosingUnknownFields() {
         server.journal = JSONObject().put("experiences", JSONArray(listOf(session("S1", "A"))))
         assertTrue(sync())

@@ -131,8 +131,8 @@ fun SettingsScreen(nav: NavHostController) {
             }
             TakoCard {
                 Text(tl("Données", "Data"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
-                Text(tl("Ton journal est stocké uniquement sur ce téléphone (exclu des sauvegardes automatiques). Exporte-le pour le garder ou le transférer sur iPhone.",
-                    "Your journal is stored only on this phone (excluded from automatic backups). Export it to keep it or move it to an iPhone."),
+                Text(tl("Sans compte, ton journal est stocké uniquement sur ce téléphone (exclu des sauvegardes automatiques). Avec un compte, il est aussi synchronisé avec le serveur TakoLogs. Exporte-le pour le garder ou le transférer sur iPhone.",
+                    "Without an account, your journal is stored only on this phone (excluded from automatic backups). With an account, it is also synced with the TakoLogs server. Export it to keep it or move it to an iPhone."),
                     style = MaterialTheme.typography.bodySmall, color = p.secondary)
                 FilledTonalButton(onClick = { exportJson.launch("TakoLogs-${java.time.LocalDate.now()}.json") }, modifier = Modifier.fillMaxWidth()) { Text(tl("Exporter (JSON TakoLogs)", "Export (TakoLogs JSON)")) }
                 FilledTonalButton(onClick = { exportCsv.launch("TakoLogs-${java.time.LocalDate.now()}.csv") }, modifier = Modifier.fillMaxWidth()) { Text(tl("Exporter en CSV", "Export as CSV")) }
@@ -152,7 +152,7 @@ fun SettingsScreen(nav: NavHostController) {
     if (confirmErase) AlertDialog(
         onDismissRequest = { confirmErase = false },
         title = { Text(tl("Tout effacer ?", "Erase everything?")) },
-        text = { Text(tl("Toutes les sessions de ce téléphone seront supprimées (et sur le serveur à la prochaine synchro). Exporte d’abord si tu veux les garder.", "All sessions on this phone will be deleted (and on the server at next sync). Export first if you want to keep them.")) },
+        text = { Text(tl("Toutes les sessions de ce téléphone seront supprimées. Si tu es connecté, elles le seront aussi sur ton compte et tes autres appareils dès la prochaine synchro, qui peut être automatique. Exporte d’abord si tu veux les garder.", "All sessions on this phone will be deleted. If you are signed in, they will also be deleted from your account and your other devices at the next sync, which can be automatic. Export first if you want to keep them.")) },
         confirmButton = { TextButton(onClick = { app.journal.eraseAll(); confirmErase = false; message = tl("Journal effacé.", "Journal erased.") }) { Text(tl("Effacer", "Erase"), color = p.danger) } },
         dismissButton = { TextButton(onClick = { confirmErase = false }) { Text(tl("Annuler", "Cancel")) } },
     )

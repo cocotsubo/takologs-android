@@ -50,8 +50,8 @@ fun OnboardingScreen(onDone: () -> Unit) {
         Image(painterResource(R.drawable.logo_glyph), null, Modifier.size(110.dp).fadeIn())
         Text("TakoLogs", style = MaterialTheme.typography.displaySmall, color = p.foreground)
         Text(
-            tl("Ton journal de réduction des risques : sessions, courbes estimées, mélanges à risque, rappels. Tout reste sur ton téléphone.",
-                "Your harm-reduction journal: sessions, estimated curves, risky mixes, reminders. Everything stays on your phone."),
+            tl("Ton journal de réduction des risques : sessions, courbes estimées, mélanges à risque, rappels. Sans compte, tout reste sur ton téléphone.",
+                "Your harm-reduction journal: sessions, estimated curves, risky mixes, reminders. Without an account, everything stays on your phone."),
             style = MaterialTheme.typography.bodyLarge, color = p.secondary,
         )
         TakoCard {

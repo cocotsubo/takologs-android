@@ -220,9 +220,12 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
             }
         }
         val existing = _db.value.experiences.map { it.id }.toSet()
-        // Une session importée puis supprimée auparavant doit pouvoir revenir : nouvel identifiant.
+        // Une session ou une prise importée après avoir été supprimée doit pouvoir revenir : nouvel identifiant.
         val gone = _db.value.deleted.toSet()
-        val added = incoming.filter { it.id !in existing }.map { if (it.id in gone) it.copy(id = newId()) else it }
+        val added = incoming.filter { it.id !in existing }.map { e ->
+            val id = if (e.id in gone) newId() else e.id
+            e.copy(id = id, ingestions = e.ingestions.map { it.copy(id = if (it.id in gone) newId() else it.id, experienceId = id) })
+        }
         if (added.isNotEmpty()) mutate { db -> db.copy(experiences = db.experiences + added) }
         return added.size
     }

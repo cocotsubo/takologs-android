@@ -2,13 +2,13 @@
 
 Version Android native de TakoLogs (Kotlin + Jetpack Compose). C'est un portage de l'app iOS (`ios/`, version 50.0) : même format de journal, même serveur, même modèle de courbes, mêmes données de substances.
 
-- Package : `com.takohelp.takologs` · version 50.0 (code 5000)
+- Package : `com.takohelp.takologs` · version 50.1 (code 5010)
 - Android 8.0 (API 26) et plus · cible API 35
 - Français par défaut, anglais si le téléphone n'est pas en français
 
 ## Compiler
 
-Il faut le JDK 17 et le SDK Android (API 35). Indique le SDK dans `android/local.properties` (`sdk.dir=…`) ou `ANDROID_HOME`.
+Il faut le JDK 17 et le SDK Android (API 37.1). Indique le SDK dans `android/local.properties` (`sdk.dir=…`) ou `ANDROID_HOME`.
 
 ```bash
 cd android

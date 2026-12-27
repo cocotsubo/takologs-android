@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.takohelp.takologs.BuildConfig
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.navigation.NavHostController
@@ -86,7 +87,7 @@ fun MoreScreen(nav: NavHostController, outer: PaddingValues) {
                         TakoChip(l, false) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
                     }
                 }
-                Text("TakoLogs Android 50.0", style = MaterialTheme.typography.labelSmall, color = p.secondary)
+                Text("TakoLogs Android ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = p.secondary)
             }
         }
     }

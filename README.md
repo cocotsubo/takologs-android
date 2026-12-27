@@ -4,7 +4,7 @@
 
 <br><br>
 
-[![Télécharger l'APK](https://img.shields.io/badge/%E2%AC%87%20T%C3%A9l%C3%A9charger-TakoLogs%2050.0%20%28.apk%29-e3a857?style=for-the-badge&labelColor=2b1d13)](https://github.com/cocotsubo/takologs-android/releases/latest/download/TakoLogs-50.0.apk)
+[![Télécharger l'APK](https://img.shields.io/badge/%E2%AC%87%20T%C3%A9l%C3%A9charger-TakoLogs%2050.1%20%28.apk%29-e3a857?style=for-the-badge&labelColor=2b1d13)](https://github.com/cocotsubo/takologs-android/releases/latest/download/TakoLogs-50.1.apk)
 [![Toutes les versions](https://img.shields.io/badge/Releases-toutes%20les%20versions-2b1d13?style=for-the-badge&labelColor=2b1d13&color=5a3d22)](https://github.com/cocotsubo/takologs-android/releases)
 [![Le site](https://img.shields.io/badge/Site-takologs.com-2b1d13?style=for-the-badge&labelColor=2b1d13&color=5a3d22)](https://takologs.com)
 
@@ -87,7 +87,7 @@ Des **alertes d'interaction** pendant la session, des avertissements avant une d
 
 <div align="center">
 
-### [⬇ Télécharger TakoLogs-50.0.apk](https://github.com/cocotsubo/takologs-android/releases/latest/download/TakoLogs-50.0.apk)
+### [⬇ Télécharger TakoLogs-50.1.apk](https://github.com/cocotsubo/takologs-android/releases/latest/download/TakoLogs-50.1.apk)
 
 <sub>Ou depuis le site : [takologs.com/app/TakoLogs.apk](https://takologs.com/app/TakoLogs.apk) (toujours la dernière version publiée) · Guide : [takologs.com/app](https://takologs.com/app/)</sub>
 
@@ -111,7 +111,7 @@ Des **alertes d'interaction** pendant la session, des avertissements avant une d
 
 ## 🛠 Compiler depuis les sources
 
-Il te faut le **JDK 17 ou plus récent** et le **SDK Android 35**.
+Il te faut le **JDK 17 ou plus récent** et le **SDK Android 37.1**.
 
 ```bash
 git clone https://github.com/cocotsubo/takologs-android.git
@@ -127,8 +127,8 @@ Tu peux aussi ouvrir le dossier dans **Android Studio** et lancer l'app avec ▶
 | | |
 |---|---|
 | Package | `com.takohelp.takologs` |
-| Version | 50.0 (code 5000) |
-| SDK | min 26 · cible et compilation 35 |
+| Version | 50.1 (code 5010) |
+| SDK | min 26 · cible 35 · compilation 37.1 |
 | Interface | Jetpack Compose, Material 3, police Josefin Sans |
 | Signature release | clé de debug, en attendant une clé de publication |
 
@@ -161,8 +161,8 @@ Garde ce fichier **hors du dépôt**, puis remplace `signingConfig` dans `app/bu
 ## 🔄 Compatibilité avec iOS et le site
 
 - **Journal** : même JSON que l'app iPhone et le site. Les champs inconnus d'Android (photos, audios, rythme cardiaque, pièces jointes des notes) sont **conservés** à la réécriture.
-- **Synchro** : avec ton compte TakoLogs. La modification la plus récente gagne, une modification locale faite après la dernière synchro n'est jamais écrasée, les suppressions sont gardées.
-- **Version** : l'app Android est en **50.0**. Les nouveautés d'iOS depuis (TakoApp, thèmes, molécules 3D…) n'y sont pas encore.
+- **Synchro** : avec ton compte TakoLogs. La modification la plus récente gagne, une modification locale faite après la dernière synchro n'est jamais écrasée, les suppressions de sessions et de prises sont gardées. Depuis la 50.1, elle se lance aussi toute seule à l'ouverture et après chaque modification (réglage dans *Compte*).
+- **Version** : l'app Android est en **50.1** (la 50.0 avec une synchro corrigée). Les nouveautés d'iOS depuis (TakoApp, thèmes, molécules 3D…) n'y sont pas encore.
 
 | iOS | Android |
 |---|---|
@@ -177,6 +177,7 @@ Garde ce fichier **hors du dépôt**, puis remplace `signingConfig` dans `app/bu
 ## 🔐 Confidentialité
 
 - Tout est stocké dans l'**espace privé de l'app**. La sauvegarde automatique d'Android est **désactivée** : ton journal ne part pas dans le cloud de Google.
+- **Sans compte**, ton journal n'est pas synchronisé : il reste sur le téléphone. **Avec un compte**, il est envoyé au serveur TakoLogs, automatiquement par défaut ; tu peux couper la synchronisation automatique dans *Compte*.
 - Le jeton de ton compte est gardé dans `EncryptedSharedPreferences` (Keystore Android).
 - Permissions déclarées : `INTERNET`, `POST_NOTIFICATIONS` et `RECEIVE_BOOT_COMPLETED` (relancer les rappels après un redémarrage). Pas de position, de contacts ni de micro.
 - **TakoAI** : ta question part vers le serveur TakoLogs puis vers un modèle d'IA (xAI). Un résumé de ton journal n'est joint que si tu actives « Accès à mon journal », **désactivé par défaut**.
@@ -199,7 +200,7 @@ TakoLogs est un outil de **réduction des risques**, pas un conseil médical. Le
 
 **TakoLogs for Android** is the native app (Kotlin, Jetpack Compose) of the TakoLogs harm-reduction journal: log what you take, get a per-substance curve, interaction warnings during a session, medication reminders and an encyclopedia of 1,300+ entries. It works without an account, keeps your journal on the phone, and syncs with the iPhone app and the website when you sign in. Light and dark themes, French and English, no ads.
 
-⬇ **[Download the APK](https://github.com/cocotsubo/takologs-android/releases/latest/download/TakoLogs-50.0.apk)** (Android 8.0+, signed with the debug key: allow installs from your browser or file manager), or build it with `./gradlew assembleDebug`.
+⬇ **[Download the APK](https://github.com/cocotsubo/takologs-android/releases/latest/download/TakoLogs-50.1.apk)** (Android 8.0+, signed with the debug key: allow installs from your browser or file manager), or build it with `./gradlew assembleDebug`.
 
 *TakoLogs is a harm-reduction tool, not medical advice. In an emergency, call your local emergency number.*
 
