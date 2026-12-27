@@ -97,7 +97,7 @@ fun SettingsScreen(nav: NavHostController) {
 
     fun applyTheme(t: FantasyTheme?, hue: Float?) {
         app.prefs.update { it.copy(fantasy = t?.id ?: "", hue = hue ?: it.hue) }
-        if (s.themeIcon) AppIcons.apply(ctx, t?.id ?: "")
+        if (s.themeIcon) AppIcons.sync(ctx)
         app.trophies.event(TrophyEvent.THEME)
     }
 
@@ -114,8 +114,9 @@ fun SettingsScreen(nav: NavHostController) {
                 Text(tl("Thèmes complets", "Full themes"), style = MaterialTheme.typography.titleSmall, color = p.foreground)
                 FantasyThemePicker(s.fantasy) { applyTheme(it, null) }
                 ToggleRow(tl("Changer aussi l’icône de l’app", "Also change the app icon"), tl("Selon le lanceur, l’icône peut disparaître de l’écran d’accueil : elle reste dans la liste des apps.", "Depending on your launcher, the icon may leave the home screen: it stays in the app list."), s.themeIcon) { v ->
-                    app.prefs.update { it.copy(themeIcon = v) }; AppIcons.apply(ctx, if (v) s.fantasy else "")
+                    app.prefs.update { it.copy(themeIcon = v) }; AppIcons.sync(ctx)
                 }
+                AppIconPicker(AppIcons.wanted(s)) { id -> app.prefs.update { it.copy(appIcon = id, themeIcon = false) }; AppIcons.sync(ctx) }
                 if (s.fantasy.isEmpty()) ChipFlow {
                     listOf("system" to tl("Système", "System"), "light" to tl("Clair", "Light"), "dark" to tl("Sombre", "Dark")).forEach { (k, l) ->
                         TakoChip(l, s.appearance == k) { app.prefs.update { it.copy(appearance = k) } }

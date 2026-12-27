@@ -50,12 +50,26 @@ class Theme60Test : DemoTest() {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(app.packageName)
         fun entries() = app.packageManager.queryIntentActivities(launcher, 0).map { it.activityInfo.name.substringAfterLast('.') }
         assertEquals(listOf("MainActivity"), entries())
-        for (t in FantasyTheme.entries) {
-            AppIcons.apply(app, t.id)
-            assertEquals(listOf("Icon" + t.id.replaceFirstChar { it.uppercase() }), entries())
+        for (id in AppIcons.free + FantasyTheme.entries.map { it.id }) {
+            AppIcons.apply(app, id)
+            assertEquals(listOf("Icon" + id.replaceFirstChar { it.uppercase() }), entries())
         }
         AppIcons.apply(app, "")
         assertEquals(listOf("MainActivity"), entries())
+    }
+
+    /** Une icône se choisit dans les réglages ; celle d'un thème passe devant si on la demande. */
+    @Test fun freeIconIsPickedInSettings() = launch { sc ->
+        open(sc, "settings"); tap("Carte noire", scroll = true)
+        assertEquals("cartenoire", app.prefs.settings.value.appIcon)
+        assertEquals("com.takohelp.takologs.IconCartenoire", AppIcons.current(app).className)
+        shot("60-icone-libre")
+        app.prefs.update { it.copy(fantasy = "leopard", themeIcon = true) }; AppIcons.sync(app)
+        assertEquals("com.takohelp.takologs.IconLeopard", AppIcons.current(app).className)
+        app.prefs.update { it.copy(fantasy = "") }; AppIcons.sync(app)
+        assertEquals("com.takohelp.takologs.IconCartenoire", AppIcons.current(app).className)
+        app.prefs.update { it.copy(appIcon = "", themeIcon = false) }; AppIcons.sync(app)
+        assertEquals("com.takohelp.takologs.MainActivity", AppIcons.current(app).className)
     }
 
     @Test fun textStaysReadableInEveryTheme() {

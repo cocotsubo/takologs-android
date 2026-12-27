@@ -18,6 +18,8 @@ data class Settings(
     val fantasy: String = "",
     /** Icône de l'app assortie au thème complet. */
     val themeIcon: Boolean = false,
+    /** Icône choisie hors thème : vide = classique, sinon un nom de `AppIcons.free`. */
+    val appIcon: String = "",
     /** Notifications sans nom ni texte (messages, sessions suivies). */
     val hideNotifications: Boolean = false,
     /** "system", "light", "dark" */
@@ -71,6 +73,7 @@ class Prefs(context: Context) {
         hue = sp.getFloat("hue", 36f),
         fantasy = sp.getString("fantasy", "") ?: "",
         themeIcon = sp.getBoolean("themeIcon", false),
+        appIcon = sp.getString("appIcon", "") ?: "",
         hideNotifications = sp.getBoolean("hideNotifications", false),
         appearance = sp.getString("appearance", "system") ?: "system",
         sessionGapHours = sp.getFloat("sessionGapHours", 12f).toDouble(),
@@ -92,7 +95,7 @@ class Prefs(context: Context) {
         _settings.value = s
         sp.edit()
             .putString("name", s.name).putBoolean("onboarded", s.onboarded).putFloat("hue", s.hue)
-            .putString("fantasy", s.fantasy).putBoolean("themeIcon", s.themeIcon).putBoolean("hideNotifications", s.hideNotifications)
+            .putString("fantasy", s.fantasy).putBoolean("themeIcon", s.themeIcon).putString("appIcon", s.appIcon).putBoolean("hideNotifications", s.hideNotifications)
             .putString("appearance", s.appearance).putFloat("sessionGapHours", s.sessionGapHours.toFloat())
             .putBoolean("curveSubstanceColors", s.curveSubstanceColors).putBoolean("aiJournalConsent", s.aiJournalConsent)
             .putBoolean("ongoingNotification", s.ongoingNotification).putInt("noteReminderMinutes", s.noteReminderMinutes)

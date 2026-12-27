@@ -54,6 +54,90 @@
         </activity-alias>
 
         <activity-alias
+            android:name=".IconCarte"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_carte"
+            android:roundIcon="@mipmap/icon_carte">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconCartenoire"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_cartenoire"
+            android:roundIcon="@mipmap/icon_cartenoire">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconCartebeige"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_cartebeige"
+            android:roundIcon="@mipmap/icon_cartebeige">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconLibre"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_libre"
+            android:roundIcon="@mipmap/icon_libre">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconLibrenoire"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_librenoire"
+            android:roundIcon="@mipmap/icon_librenoire">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconLibrebeige"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_librebeige"
+            android:roundIcon="@mipmap/icon_librebeige">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
             android:name=".IconRetro"
             android:targetActivity=".TakoActivity"
             android:enabled="false"

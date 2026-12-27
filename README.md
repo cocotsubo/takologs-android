@@ -47,10 +47,13 @@ C'est un portage de l'app iPhone : **même format de journal, même serveur, mê
 | ⚡ **Raccourcis contacts** | Sur l'accueil, en appui long sur l'icône et dans un widget. |
 | 🧬 **Molécules 3D** | La structure de la substance tourne sur sa fiche, avec sa propre courbe pour chaque voie. |
 | 🎨 **5 thèmes complets** | Léopard, Encyclopédie, Archives, Futuriste et Rétro 1 bit, débloqués par des trophées. |
+| 📈 **Le logo actuel** | La courbe remplace l'ancien logo partout. Six icônes de plus dans Réglages → Apparence : « Carte » et « Courbe », en ambre, noir ou beige. |
 | 🕘 **Saisie rapide** | Reprise d'une prise récente, prise sur un intervalle, café par marque, formes de THC. |
 | 📰 **Blog** | Les articles de takologs.com, en blocs lisibles, aussi hors connexion. |
 
 <img src="docs/takoapp.jpg" alt="TakoApp : liste, discussion, appel, Salon" width="100%">
+
+<img src="docs/icons.jpg" alt="Les six icônes au choix : carte et courbe, en ambre, noir et beige" width="100%">
 
 <img src="docs/new-themes.jpg" alt="Les cinq thèmes : Léopard, Encyclopédie, Archives, Futuriste, Rétro 1 bit" width="100%">
 
@@ -106,7 +109,7 @@ Des **alertes d'interaction** pendant la session, des avertissements avant une d
 
 <img src="docs/dark.jpg" alt="Accueil, logs et session en mode sombre" width="100%">
 
-<sub>Captures de l'APK de cette page sur un émulateur Android 17, avec un journal de démonstration (café, thé, un verre de vin, gomme à la nicotine, CBD, mélatonine), jamais avec de vraies données.</sub>
+<sub>Captures produites par les tests de l'app, avec un journal de démonstration, jamais avec de vraies données.</sub>
 
 ---
 

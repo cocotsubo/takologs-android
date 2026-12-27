@@ -1,5 +1,12 @@
 package com.takohelp.takologs.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import com.takohelp.takologs.R
+import com.takohelp.takologs.core.Settings
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -127,23 +134,57 @@ fun TrophyCelebration() {
 
 /** Icône de l'app assortie au thème : un seul alias de lanceur est actif à la fois. */
 object AppIcons {
+    /** Le logo en carte ou la courbe seule, en trois couleurs : sans fond de lanceur, comme les packs d'icônes. */
+    val free = listOf("carte", "cartenoire", "cartebeige", "libre", "librenoire", "librebeige")
+    private val all = listOf("") + free + FantasyTheme.entries.map { it.id }
+
     private fun component(ctx: Context, id: String) = ComponentName(ctx.packageName, "com.takohelp.takologs." + if (id.isEmpty()) "MainActivity" else "Icon" + id.replaceFirstChar { it.uppercase() })
 
     /** Entrée du lanceur active (l'icône choisie). */
     fun current(ctx: Context): ComponentName {
-        val on = FantasyTheme.entries.map { component(ctx, it.id) }.firstOrNull { ctx.packageManager.getComponentEnabledSetting(it) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }
+        val on = all.drop(1).map { component(ctx, it) }.firstOrNull { ctx.packageManager.getComponentEnabledSetting(it) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }
         return on ?: component(ctx, "")
     }
 
+    /** L'icône du thème complet si elle est demandée, sinon celle choisie dans les réglages. */
+    fun wanted(s: Settings): String = if (s.themeIcon && s.fantasy.isNotEmpty()) s.fantasy else s.appIcon.takeIf { it in all } ?: ""
+    fun sync(ctx: Context) = apply(ctx, wanted(TakoApp.instance.prefs.settings.value))
+
     fun apply(ctx: Context, id: String) {
         val pm = ctx.packageManager
-        val ids = listOf("") + FantasyTheme.entries.map { it.id }
         // L'icône voulue d'abord : l'app garde toujours au moins une entrée dans le lanceur.
-        for (i in ids.sortedByDescending { it == id }) pm.setComponentEnabledSetting(
+        for (i in all.sortedByDescending { it == id }) pm.setComponentEnabledSetting(
             component(ctx, i), if (i == id) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP,
         )
         // Les raccourcis vers les contacts dépendent de l'entrée active.
         TakoApp.instance.run { appScope.launch { ContactShortcuts.refresh(this@run) } }
+    }
+}
+
+/** Icône de l'app hors thème : classique, carte ou courbe. */
+@Composable
+fun AppIconPicker(selected: String, onPick: (String) -> Unit) {
+    val p = LocalPalette.current
+    Text(tl("Icône de l’app", "App icon"), style = MaterialTheme.typography.titleSmall, color = p.foreground)
+    ScrollRow(10) {
+        for ((id, label, res) in listOf(
+            Triple("", tl("Classique", "Classic"), R.drawable.ic_launcher_fg),
+            Triple("carte", tl("Carte", "Card"), R.drawable.icon_carte),
+            Triple("cartenoire", tl("Carte noire", "Black card"), R.drawable.icon_cartenoire),
+            Triple("cartebeige", tl("Carte beige", "Beige card"), R.drawable.icon_cartebeige),
+            Triple("libre", tl("Courbe", "Curve"), R.drawable.icon_libre),
+            Triple("librenoire", tl("Courbe noire", "Black curve"), R.drawable.icon_librenoire),
+            Triple("librebeige", tl("Courbe beige", "Beige curve"), R.drawable.icon_librebeige),
+        )) Column(
+            Modifier.width(96.dp).clip(RoundedCornerShape(14.dp)).selectable(id == selected, role = Role.RadioButton) { onPick(id) },
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF17120D)).border(if (id == selected) 3.dp else 1.dp, if (id == selected) p.accent else p.foreground.copy(alpha = 0.15f), RoundedCornerShape(18.dp))) {
+                // Le dessin occupe les deux tiers du calque, comme dans le lanceur.
+                Image(painterResource(res), null, Modifier.fillMaxSize().scale(1.5f))
+            }
+            Text(label, style = MaterialTheme.typography.labelMedium, color = p.foreground, textAlign = TextAlign.Center)
+        }
     }
 }
 
