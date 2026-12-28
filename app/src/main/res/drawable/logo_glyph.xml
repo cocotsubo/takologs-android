@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo TakoLogs : la courbe officielle (même tracé que l'icône de l'iPhone et du site), teintée par l'app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="880" android:viewportHeight="880">
+    <group android:translateX="-72" android:translateY="-38">
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="96"
+            android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M182,657C240,652 282,566 332,462C384,356 420,300 474,300C546,302 592,372 642,452C702,548 762,626 843,648" />
+    </group>
+</vector>

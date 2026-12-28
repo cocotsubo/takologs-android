@@ -4,6 +4,10 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.ln
+import kotlin.math.log2
+import kotlin.math.max
+import kotlin.math.min
 
 // Catalogue des fiches (mêmes données que l'app iOS : assets/substances.json, issues du site).
 
@@ -43,7 +47,7 @@ data class Substance(
     val emoji: String?,
     val en: JSONObject?,
 ) {
-    val curve: CurveParams get() = CurveParams.from(onsetMin, peakMin, totalMin)
+    val curve: CurveParams get() = curveFor(null)
     val isCustom: Boolean get() = slug.startsWith("custom-")
 
     private fun enStr(k: String) = if (!L10n.isFrench) en?.str(k) else null
@@ -249,10 +253,12 @@ class Catalog(private val context: Context) {
             val c = cats.getJSONObject(k)
             CategoryInfo(c.optString("label"), c.optString("color", "#a87c45"), c.optString("emoji", "•"))
         }
+        PWCurves.load(context.assets.open("pw-durations.json").bufferedReader().use { it.readText() })
         custom = runCatching {
             JSONArray(customFile.readText()).mapObjects { CustomSubstance.from(it) }
         }.getOrDefault(emptyList())
         rebuild()
+        keys() // préparé ici, hors du fil principal
         isLoaded = true
     }
 
@@ -299,24 +305,37 @@ class Catalog(private val context: Context) {
 
     // --- Recherche (scores identiques au site) ---
 
-    private fun score(s: Substance, q: String): Int {
-        val names = listOf(norm(s.name), norm(s.en?.str("name") ?: ""))
-        val aliases = (s.aliases + s.en?.optJSONArray("aliases").strings()).map(::norm)
-        if (q in names) return 0
-        if (names.any { it.isNotEmpty() && it.startsWith(q) }) return 1
-        if (q in aliases) return 2
-        if (names.any { it.isNotEmpty() && it.contains(q) }) return 3
-        if (aliases.any { it.startsWith(q) }) return 4
-        if (aliases.any { it.contains(q) }) return 5
-        val extra = norm(listOf(s.chemicalClass, s.psychoactiveClass, categoryLabel(s.category), s.displayClass).joinToString(" "))
-        if (extra.contains(q)) return 6
-        return -1
+    /** Textes d'une fiche déjà normalisés : la recherche se relance à chaque lettre tapée. */
+    private class Keys(val s: Substance, val names: List<String>, val aliases: List<String>, val extra: String)
+    private class Index(val source: List<Substance>, val french: Boolean, val keys: List<Keys>)
+    @Volatile private var index: Index? = null
+
+    private fun keys(): List<Keys> {
+        val l = substances; val fr = L10n.isFrench
+        index?.let { if (it.source === l && it.french == fr) return it.keys }
+        val k = l.map { s ->
+            Keys(s, listOf(norm(s.name), norm(s.en?.str("name") ?: "")), (s.aliases + s.en?.optJSONArray("aliases").strings()).map(::norm),
+                norm(listOf(s.chemicalClass, s.psychoactiveClass, categoryLabel(s.category), s.displayClass).joinToString(" ")))
+        }
+        index = Index(l, fr, k)
+        return k
+    }
+
+    private fun score(k: Keys, q: String): Int = when {
+        q in k.names -> 0
+        k.names.any { it.isNotEmpty() && it.startsWith(q) } -> 1
+        q in k.aliases -> 2
+        k.names.any { it.isNotEmpty() && it.contains(q) } -> 3
+        k.aliases.any { it.startsWith(q) } -> 4
+        k.aliases.any { it.contains(q) } -> 5
+        k.extra.contains(q) -> 6
+        else -> -1
     }
 
     fun search(query: String, category: String? = null, limit: Int? = null): List<Substance> {
         val q = norm(query)
-        var list = if (q.isEmpty()) substances else substances.mapNotNull { s ->
-            val sc = score(s, q); if (sc >= 0) s to sc else null
+        var list = if (q.isEmpty()) substances else keys().mapNotNull { k ->
+            val sc = score(k, q); if (sc >= 0) k.s to sc else null
         }.sortedBy { it.second }.map { it.first }
         if (category != null) list = list.filter { it.category == category }
         return if (limit != null) list.take(limit) else list
@@ -327,15 +346,37 @@ class Catalog(private val context: Context) {
     fun doseRange(s: Substance?, route: String, unit: String?): DoseRange? {
         if (s == null || s.doses.isEmpty()) return null
         val r = Route.normalize(route)
+        // À voie égale, on préfère une fourchette dont l'unité est la même OU convertible (mg ↔ g ↔ µg).
+        fun compatible(d: DoseRange) = unit == null || convert(1.0, unit, d.unit) != null
         return s.doses.firstOrNull { Route.normalize(it.route) == r && it.unit == unit }
+            ?: s.doses.firstOrNull { Route.normalize(it.route) == r && compatible(it) }
             ?: s.doses.firstOrNull { Route.normalize(it.route) == r }
             ?: s.doses.firstOrNull { it.unit == unit }
+            ?: s.doses.firstOrNull(::compatible)
             ?: s.doses.first()
+    }
+
+    /** Facteur vers le mg pour les unités de masse ; null pour les autres (verre, mL, bouffée…). */
+    private fun massFactor(unit: String): Double? = when (unit.trim().lowercase()) {
+        "µg", "μg", "ug", "mcg", "microgramme", "microgrammes" -> 0.001
+        "mg", "milligramme", "milligrammes" -> 1.0
+        "g", "gramme", "grammes" -> 1000.0
+        "kg" -> 1_000_000.0
+        else -> null
+    }
+
+    /** Dose convertie d'une unité à l'autre ; null si ce n'est pas possible. */
+    fun convert(dose: Double, from: String, to: String): Double? {
+        val a = from.trim().lowercase()
+        val b = to.trim().lowercase()
+        if (a == b || a.isEmpty() || b.isEmpty()) return dose
+        return dose * (massFactor(a) ?: return null) / (massFactor(b) ?: return null)
     }
 
     fun doseLevel(s: Substance?, dose: Double?, unit: String, route: String): DoseLevel? {
         if (dose == null || dose <= 0) return null
         val r = doseRange(s, route, unit) ?: return null
+        val dose = convert(dose, unit, r.unit) ?: return null
         return when {
             r.heavy > 0 && dose >= r.heavy -> DoseLevel.HEAVY
             r.strong > 0 && dose >= r.strong -> DoseLevel.STRONG
@@ -346,12 +387,42 @@ class Catalog(private val context: Context) {
         }
     }
 
-    /** Amplitude relative d'une prise (dose / dose lourde) : sert à pondérer la courbe. */
+    /** Intensité ressentie typique d'une classe à palier égal : rend les courbes comparables entre elles. */
+    private fun perceivedWeight(s: Substance?): Double = when (s?.category) {
+        "psychedelic", "dissociative", "empathogen", "deliriant", "stimulant" -> 1.0
+        "opioid" -> 0.92
+        "cannabinoid" -> 0.85
+        "depressant" -> 0.78
+        "medication" -> 0.65
+        "nootropic" -> 0.45
+        else -> 0.75
+    }
+
+    /**
+     * Amplitude d'une prise, 0…~1,2, sur une échelle absolue (comme iOS) : la dose, convertie dans l'unité de la
+     * fiche, est placée entre les paliers seuil 12 % · léger 30 % · commun 55 % · fort 80 % · lourd 100 %.
+     */
     fun amplitude(s: Substance?, dose: Double?, unit: String, route: String): Double {
-        if (dose == null || dose <= 0) return 0.45
-        val r = doseRange(s, route, unit) ?: return 0.45
-        val ref = listOf(r.heavy, r.strong, r.common).firstOrNull { it > 0 } ?: dose
-        return maxOf(0.12, dose / ref)
+        val unknown = 0.45 * perceivedWeight(s)
+        if (dose == null || dose <= 0) return unknown
+        val r = doseRange(s, route, unit) ?: return unknown
+        val d = convert(dose, unit, r.unit) ?: return unknown
+        val pts = mutableListOf<Pair<Double, Double>>()
+        for (m in listOf(r.threshold to 0.12, r.light to 0.30, r.common to 0.55, r.strong to 0.80, r.heavy to 1.0)) {
+            if (m.first > 0 && m.first > (pts.lastOrNull()?.first ?: 0.0)) pts.add(m)
+        }
+        val first = pts.firstOrNull() ?: return unknown
+        val last = pts.last()
+        val level = when {
+            d <= first.first -> first.second * d / first.first
+            d >= last.first -> min(1.25, last.second + 0.2 * log2(d / last.first))
+            else -> {
+                val i = pts.indexOfLast { d >= it.first }
+                val (a, b) = pts[i] to pts[i + 1]
+                a.second + ln(d / a.first) / ln(b.first / a.first) * (b.second - a.second)
+            }
+        }
+        return max(0.03, level * perceivedWeight(s))
     }
 
     fun curveFor(name: String): CurveParams = find(name)?.curve ?: CurveParams.fallback
@@ -361,8 +432,20 @@ class Catalog(private val context: Context) {
     enum class Level { DANGEROUS, CAUTION }
     data class Interaction(val a: String, val b: String, val level: Level, val note: String)
 
-    private fun matches(text: String, other: Substance): Boolean {
+    /** Naloxone, naltrexone, nalméfène : ils bloquent les opioïdes, ils n'en sont pas. */
+    private fun isAntagonist(s: Substance): Boolean = "antagoniste opioid" in norm(s.chemicalClass)
+    /** Opioïdes et associations qui en contiennent (Codoliprane, Izalgi…). */
+    private fun isOpioid(s: Substance): Boolean = !isAntagonist(s) &&
+        (s.category == "opioid" || (s.category == "medication" && "opioid" in norm(s.psychoactiveClass + " " + s.chemicalClass)))
+    /** Benzodiazépines ; « Benzodiazépine / Alcool / GABAergique » est un regroupement, et l'olanzapine (thiéno-) un neuroleptique. */
+    private fun isBenzo(s: Substance): Boolean = norm(s.chemicalClass).let { "benzodiazepine" in it && "/" !in it && "thieno" !in it }
+
+    private fun matches(text: String, from: Substance, other: Substance): Boolean {
         val n = norm(text)
+        // « Autres médicaments contenant du paracétamol » ne vise pas tous les médicaments.
+        if ("contenant du paracetamol" in n) return norm("${other.name} ${other.aliases} ${other.summary}").let { "paracetamol" in it }
+        // Une famille citée vise tous ses membres, pas seulement ceux qui en portent le nom.
+        if (!isAntagonist(from) && (("opioid" in n && isOpioid(other)) || ("benzo" in n && isBenzo(other)))) return true
         val cands = listOf(other.name, other.en?.str("name") ?: "") + other.aliases + listOf(categoryLabel(other.category), other.displayClass)
         return cands.any { it.isNotEmpty() && n.contains(norm(it)) }
     }
@@ -375,19 +458,21 @@ class Catalog(private val context: Context) {
         if (norm(a) == norm(b)) return null
         val sa = find(a)
         val sb = find(b)
+        // L'antidote des surdoses d'opioïdes ne doit jamais être déconseillé.
+        if (sa?.slug == "naloxone" || sb?.slug == "naloxone") return null
         var best: Interaction? = null
         fun offer(level: Level, note: String) {
             if (best?.level == Level.DANGEROUS) return
             if (best == null || level == Level.DANGEROUS) best = Interaction(a, b, level, note)
         }
-        fun hit(e: String, other: Substance?, otherName: String) = other?.let { matches(e, it) } ?: matchesUnknown(e, otherName)
+        fun hit(e: String, from: Substance, other: Substance?, otherName: String) = other?.let { matches(e, from, it) } ?: matchesUnknown(e, otherName)
         sa?.let { s ->
-            s.interactionsDangerous.filter { hit(it, sb, b) }.forEach { offer(Level.DANGEROUS, it) }
-            s.interactionsCaution.filter { hit(it, sb, b) }.forEach { offer(Level.CAUTION, it) }
+            s.interactionsDangerous.filter { hit(it, s, sb, b) }.forEach { offer(Level.DANGEROUS, it) }
+            s.interactionsCaution.filter { hit(it, s, sb, b) }.forEach { offer(Level.CAUTION, it) }
         }
         sb?.let { s ->
-            s.interactionsDangerous.filter { hit(it, sa, a) }.forEach { offer(Level.DANGEROUS, it) }
-            s.interactionsCaution.filter { hit(it, sa, a) }.forEach { offer(Level.CAUTION, it) }
+            s.interactionsDangerous.filter { hit(it, s, sa, a) }.forEach { offer(Level.DANGEROUS, it) }
+            s.interactionsCaution.filter { hit(it, s, sa, a) }.forEach { offer(Level.CAUTION, it) }
         }
         return best
     }

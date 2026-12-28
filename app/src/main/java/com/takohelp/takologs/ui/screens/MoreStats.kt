@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,12 +34,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.takohelp.takologs.BuildConfig
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.navigation.NavHostController
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.Ingestion
 import com.takohelp.takologs.core.L10n
+import com.takohelp.takologs.core.TrophyEvent
 import com.takohelp.takologs.core.fmtNumber
 import com.takohelp.takologs.core.norm
 import com.takohelp.takologs.core.tl
@@ -62,6 +65,9 @@ fun MoreScreen(nav: NavHostController, outer: PaddingValues) {
         Triple("💊", tl("Ma pharmacie", "My pharmacy"), "pharmacy"),
         Triple("🌱", tl("Sevrage et objectifs", "Quitting & goals"), "sevrage"),
         Triple("⏳", tl("Tolérance", "Tolerance"), "tolerance"),
+        Triple("👥", tl("Sessions à plusieurs", "Shared sessions"), "sharedhub?code="),
+        Triple("🏆", tl("Trophées", "Trophies"), "trophies"),
+        Triple("📰", tl("Blog : articles RDR", "Blog: harm-reduction articles"), "blog"),
         Triple("🆘", tl("Urgences et ressources", "Emergency & resources"), "resources"),
         Triple("👤", tl("Compte et synchronisation", "Account & sync"), "account"),
         Triple("⚙️", tl("Réglages", "Settings"), "settings"),
@@ -86,7 +92,7 @@ fun MoreScreen(nav: NavHostController, outer: PaddingValues) {
                         TakoChip(l, false) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
                     }
                 }
-                Text("TakoLogs Android 50.0", style = MaterialTheme.typography.labelSmall, color = p.secondary)
+                Text("TakoLogs Android ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = p.secondary)
             }
         }
     }
@@ -98,6 +104,7 @@ fun StatsScreen(nav: NavHostController) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val db by app.journal.db.collectAsState()
+    LaunchedEffect(Unit) { app.trophies.event(TrophyEvent.STATS) }
     var periodDays by remember { mutableIntStateOf(90) }
     val now = System.currentTimeMillis()
     val ings: List<Ingestion> = remember(db, periodDays) {

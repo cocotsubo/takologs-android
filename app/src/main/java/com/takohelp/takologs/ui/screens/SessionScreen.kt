@@ -27,6 +27,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,7 +49,9 @@ import com.takohelp.takologs.core.CurveMath
 import com.takohelp.takologs.core.Experience
 import com.takohelp.takologs.core.Ingestion
 import com.takohelp.takologs.core.L10n
+import com.takohelp.takologs.core.Shulgin
 import com.takohelp.takologs.core.ShulginPoint
+import com.takohelp.takologs.core.curveParams
 import com.takohelp.takologs.core.fmtDuration
 import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.ui.ChipFlow
@@ -61,8 +66,6 @@ import com.takohelp.takologs.ui.TakoChip
 import com.takohelp.takologs.ui.TakoScreen
 import kotlinx.coroutines.delay
 
-private val shulginLevels = listOf("-", "±", "+", "++", "+++", "++++")
-
 @Composable
 fun SessionScreen(nav: NavHostController, id: String) {
     val app = TakoApp.instance
@@ -74,6 +77,7 @@ fun SessionScreen(nav: NavHostController, id: String) {
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
     var editing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     var editIngestion by remember { mutableStateOf<Ingestion?>(null) }
 
     if (exp == null) {
@@ -90,10 +94,17 @@ fun SessionScreen(nav: NavHostController, id: String) {
             IconButton(onClick = { save(exp.copy(favorite = !exp.favorite)) }) {
                 Icon(if (exp.favorite) Icons.Default.Star else Icons.Default.StarBorder, tl("Favori", "Favourite"), tint = if (exp.favorite) p.warn else p.foreground)
             }
-            IconButton(onClick = {
-                val text = shareText(exp)
-                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
-            }) { Icon(Icons.Default.Share, tl("Partager", "Share")) }
+            Box {
+                IconButton(onClick = { sharing = true }) { Icon(Icons.Default.Share, tl("Partager", "Share")) }
+                DropdownMenu(sharing, { sharing = false }) {
+                    DropdownMenuItem({ Text(tl("Envoyer sur TakoApp", "Send on TakoApp")) }, { sharing = false; nav.navigate("sendsession/${exp.id}") })
+                    DropdownMenuItem({ Text(tl("Partager à plusieurs, en direct", "Share together, live")) }, { sharing = false; nav.navigate("sharelive/${exp.id}?code=") })
+                    DropdownMenuItem({ Text(tl("Partager en texte", "Share as text")) }, {
+                        sharing = false
+                        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText(exp)), null))
+                    })
+                }
+            }
             IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, tl("Modifier", "Edit")) }
         },
     ) { m ->
@@ -141,9 +152,9 @@ fun SessionScreen(nav: NavHostController, id: String) {
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { nav.navigate("add?exp=${exp.id}&slug=") }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Text(tl(" Prise", " Dose")) }
+                    Button(onClick = { nav.navigate("add?exp=${exp.id}&slug=") }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Text(tl(" Prise", " Dose"), maxLines = 1, softWrap = false) }
                     FilledTonalButton(onClick = { nav.navigate("note/${exp.id}") }, modifier = Modifier.weight(1f)) { Text(tl("Note", "Note")) }
-                    FilledTonalButton(onClick = { nav.navigate("checkin/${exp.id}") }, modifier = Modifier.weight(1f)) { Text(tl("Faire un point", "Check in")) }
+                    FilledTonalButton(onClick = { nav.navigate("checkin/${exp.id}") }, modifier = Modifier.weight(1.3f), contentPadding = PaddingValues(horizontal = 6.dp)) { Text(tl("Faire un point", "Check in"), maxLines = 1, softWrap = false) }
                 }
             }
 
@@ -154,7 +165,7 @@ fun SessionScreen(nav: NavHostController, id: String) {
                     sorted.forEachIndexed { idx, i ->
                         IngestionLine(i, Modifier.fillMaxWidth().clickable { editIngestion = i })
                         val s = substanceOf(i)
-                        val params = s?.curve
+                        val params = s?.let { i.curveParams(it) }
                         if (params != null) {
                             val t = (now - i.ingestionTime) / 60_000.0
                             Text(
@@ -177,14 +188,14 @@ fun SessionScreen(nav: NavHostController, id: String) {
                 TakoCard {
                     Text(tl("Échelle de Shulgin (ressenti)", "Shulgin scale (felt)"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
                     ChipFlow {
-                        shulginLevels.forEach { l ->
-                            TakoChip(l, exp.shulgin == l) {
-                                save(exp.copy(shulgin = l, shulginLog = exp.shulginLog + ShulginPoint(System.currentTimeMillis(), l)))
+                        Shulgin.levels.forEach { (code, symbol) ->
+                            TakoChip(symbol, exp.shulgin == code) {
+                                save(exp.copy(shulgin = code, shulginLog = exp.shulginLog + ShulginPoint(System.currentTimeMillis(), code)))
                             }
                         }
                     }
                     if (exp.shulginLog.isNotEmpty()) {
-                        Text(exp.shulginLog.takeLast(6).joinToString("  ·  ") { "${L10n.time(it.time)} ${it.level}" }, style = MaterialTheme.typography.bodySmall, color = p.secondary)
+                        Text(exp.shulginLog.takeLast(6).joinToString("  ·  ") { "${L10n.time(it.time)} ${it.symbol}" }, style = MaterialTheme.typography.bodySmall, color = p.secondary)
                     }
                     Text(tl("Ton ressenti, noté par toi : ce n’est jamais un objectif ni une recommandation de dose.", "Your own rating: never a goal or a dose recommendation."),
                         style = MaterialTheme.typography.labelSmall, color = p.secondary)
@@ -196,7 +207,7 @@ fun SessionScreen(nav: NavHostController, id: String) {
                     Text(tl("Chronologie", "Timeline"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
                     val events = exp.ingestions.map { it.ingestionTime to "${emojiOf(it)} ${nameOf(it)} · ${doseText(it)}" } +
                         exp.timedNotes.map { it.time to "📝 " + it.text } +
-                        exp.shulginLog.map { it.time to "📈 Shulgin ${it.level}" }
+                        exp.shulginLog.map { it.time to "📈 Shulgin ${it.symbol}" }
                     if (events.isEmpty()) Text(tl("Rien pour l’instant.", "Nothing yet."), color = p.secondary)
                     events.sortedBy { it.first }.forEach { (t, label) ->
                         Row {

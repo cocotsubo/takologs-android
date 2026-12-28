@@ -8,10 +8,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 
 /** Une prise encore active, prête pour la courbe en direct. */
 data class ActiveIngestion(val ingestion: Ingestion, val substance: Substance?, val params: CurveParams, val amplitude: Double)
@@ -31,47 +34,89 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
     val experiences: List<Experience> get() = _db.value.experiences.sortedByDescending { it.lastActivity }
     val allIngestions: List<Ingestion> get() = _db.value.experiences.flatMap { it.ingestions }
 
-    var onChange: (() -> Unit)? = null
+    /** Appelé après chaque changement ; `fromSync` = changement reçu du serveur (à ne pas lui renvoyer). */
+    var onChange: ((fromSync: Boolean) -> Unit)? = null
+
+    /** Numéro de la dernière modification faite sur ce téléphone, et de la dernière déjà envoyée au serveur. */
+    private val localRevision = AtomicLong(0)
+    @Volatile private var syncedRevision = 0L
+    @Volatile private var savedDb: JournalDB? = null
+
+    val revision: Long get() = localRevision.get()
+    val hasUnsyncedChanges: Boolean get() = localRevision.get() > syncedRevision
+    fun markSynced(revision: Long) { syncedRevision = maxOf(syncedRevision, revision) }
 
     fun load() {
+        if (!file.exists()) return
         val loaded = runCatching { JournalDB.from(JSONObject(file.readText())) }.getOrNull()
-        if (loaded != null) _db.value = loaded
+        if (loaded != null) {
+            _db.value = loaded
+            savedDb = loaded
+        } else if (file.length() > 0) {
+            // Fichier illisible : on le met de côté au lieu de l'écraser par un journal vide.
+            runCatching { file.copyTo(File(file.parentFile, "journal-illisible-${System.currentTimeMillis()}.json")) }
+        }
     }
 
-    private fun set(db: JournalDB) {
-        _db.value = db
+    /** Toute modification passe par ici. Atomique : l'interface et la synchro peuvent écrire en même temps. */
+    private fun mutate(fromSync: Boolean = false, f: (JournalDB) -> JournalDB) {
+        _db.update { withTolerance(f(it)) }
+        if (!fromSync) localRevision.incrementAndGet()
         scheduleSave()
-        onChange?.invoke()
+        onChange?.invoke(fromSync)
     }
 
     private fun scheduleSave() {
         saveJob?.cancel()
-        saveJob = scope.launch { delay(250); flush() }
+        saveJob = scope.launch {
+            delay(250)
+            // Stockage plein : on réessaie, de plus en plus rarement, tant que l'app est ouverte.
+            var wait = 2_000L
+            while (!flush()) { delay(wait); wait = (wait * 2).coerceAtMost(60_000) }
+        }
     }
 
+    /** Vrai tant que la dernière modification n'a pas pu être écrite sur le téléphone. */
+    private val _saveFailed = MutableStateFlow(false)
+    val saveFailed: StateFlow<Boolean> = _saveFailed
+
+    /**
+     * Écrit le journal sur le téléphone, seulement s'il a changé (un journal complet pèse plus d'1 Mo).
+     * Renvoie faux si l'écriture échoue (stockage plein…) : le fichier précédent reste intact.
+     */
     @Synchronized
-    fun flush() {
+    fun flush(): Boolean {
+        val db = _db.value
+        if (db === savedDb) return true
         val tmp = File(file.parentFile, "journal.json.tmp")
-        tmp.writeText(_db.value.toJson().toString())
-        tmp.renameTo(file)
+        val ok = try { tmp.writeText(db.toJson().toString()); tmp.renameTo(file) } catch (_: IOException) { false }
+        if (ok) savedDb = db else tmp.delete()
+        _saveFailed.value = !ok
+        return ok
+    }
+
+    /** Fusionne la copie du serveur sans perdre une modification faite pendant l'échange. */
+    fun mergeFromServer(remote: JournalDB, lastSync: Long?): MergeResult {
+        var result = MergeResult(_db.value, true)
+        mutate(fromSync = true) { local -> mergeJournals(local, remote, lastSync).also { result = it }.db }
+        return result
     }
 
     fun experience(id: String?): Experience? = _db.value.experiences.firstOrNull { it.id == id }
 
     fun upsert(exp: Experience): Experience {
         val e = exp.copy(modifiedAt = System.currentTimeMillis(), ingestions = exp.ingestions.map { it.copy(experienceId = exp.id) })
-        val list = _db.value.experiences.toMutableList()
-        val i = list.indexOfFirst { it.id == e.id }
-        if (i >= 0) list[i] = e else list.add(e)
-        set(_db.value.copy(experiences = list))
-        rebuildTolerance()
+        mutate { db ->
+            val list = db.experiences.toMutableList()
+            val i = list.indexOfFirst { it.id == e.id }
+            if (i >= 0) list[i] = e else list.add(e)
+            db.copy(experiences = list)
+        }
         return e
     }
 
-    fun deleteExperience(id: String) {
-        val db = _db.value
-        set(db.copy(experiences = db.experiences.filterNot { it.id == id }, deleted = (db.deleted + id).distinct()))
-        rebuildTolerance()
+    fun deleteExperience(id: String) = mutate { db ->
+        db.copy(experiences = db.experiences.filterNot { it.id == id }, deleted = (db.deleted + id).distinct())
     }
 
     /** Ajoute une prise à la session donnée (ou à une nouvelle session). Renvoie l'id de la session. */
@@ -90,9 +135,14 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
         upsert(exp.copy(ingestions = exp.ingestions.map { if (it.id == ing.id) ing else it }))
     }
 
-    fun deleteIngestion(id: String) {
-        val exp = _db.value.experiences.firstOrNull { e -> e.ingestions.any { it.id == id } } ?: return
-        upsert(exp.copy(ingestions = exp.ingestions.filterNot { it.id == id }))
+    /** L'identifiant de la prise rejoint `deleted` : sans cela, le serveur la remettait à la synchro suivante. */
+    fun deleteIngestion(id: String) = mutate { db ->
+        val now = System.currentTimeMillis()
+        if (db.experiences.none { e -> e.ingestions.any { it.id == id } }) db
+        else db.copy(
+            experiences = db.experiences.map { e -> if (e.ingestions.any { it.id == id }) e.copy(ingestions = e.ingestions.filterNot { it.id == id }, modifiedAt = now) else e },
+            deleted = (db.deleted + id).distinct(),
+        )
     }
 
     fun addNote(experienceId: String, note: TimedNote) {
@@ -113,12 +163,12 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
         }
     }
 
-    fun ingestionItems(exp: Experience): List<CurveMath.Item> = exp.sortedIngestions.map { ing ->
-        val s = catalog.substance(ing.slug) ?: catalog.find(ing.substanceName)
-        CurveMath.Item(
-            ing.ingestionTime, s?.curve ?: CurveParams.fallback,
-            catalog.amplitude(s, ing.dose, ing.doseUnit, ing.route),
-        )
+    /** Prises prêtes à être tracées : jalons par voie et par durée de prise, amplitudes normalisées ensemble. */
+    fun ingestionItems(exp: Experience): List<CurveMath.Item> {
+        val ings = exp.sortedIngestions
+        val subs = ings.map { catalog.substance(it.slug) ?: catalog.find(it.substanceName) }
+        val amps = CurveMath.normalize(ings.zip(subs) { ing, s -> catalog.amplitude(s, ing.dose, ing.doseUnit, ing.route) })
+        return ings.indices.map { CurveMath.Item(ings[it].ingestionTime, ings[it].curveParams(subs[it]), amps[it]) }
     }
 
     /** Session dont au moins une prise fait encore effet (estimation), ou session récente. */
@@ -126,7 +176,7 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
         val exp = recentExperience(now) ?: return null
         val active = exp.sortedIngestions.map { ing ->
             val s = catalog.substance(ing.slug) ?: catalog.find(ing.substanceName)
-            val p = s?.curve ?: CurveParams.fallback
+            val p = ing.curveParams(s)
             ActiveIngestion(ing, s, p, catalog.amplitude(s, ing.dose, ing.doseUnit, ing.route))
         }
         val start = active.minOfOrNull { it.ingestion.ingestionTime } ?: exp.experienceDate
@@ -136,26 +186,23 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
 
     // --- Tolérance (dernière prise par substance) ---
 
-    fun rebuildTolerance() {
-        val db = _db.value
+    private fun withTolerance(db: JournalDB): JournalDB {
         val last = HashMap<String, Long>()
-        for (ing in db.experiences.flatMap { it.ingestions }) {
+        for (e in db.experiences) for (ing in e.ingestions) {
             val k = ing.substanceName.trim()
             if (k.isEmpty()) continue
             if ((last[k] ?: 0) < ing.ingestionTime) last[k] = ing.ingestionTime
         }
-        val old = db.tolerance.associateBy { it.substanceName.lowercase() }
+        val old = db.tolerance.associateBy { it.substanceName.trim().lowercase() }
         val list = last.map { (name, t) ->
             val prev = old[name.lowercase()]
-            ToleranceEntry(prev?.id ?: newId(), name, ISO.day(t), prev?.resetDays ?: 14)
+            ToleranceEntry(prev?.id ?: newId(), name, ISO.day(t), prev?.resetDays ?: 14, prev?.extra ?: JSONObject())
         }.sortedByDescending { it.lastTakenDate }
-        _db.value = _db.value.copy(tolerance = list)
-        scheduleSave()
+        return db.copy(tolerance = list)
     }
 
-    fun setResetDays(id: String, days: Int) {
-        _db.value = _db.value.copy(tolerance = _db.value.tolerance.map { if (it.id == id) it.copy(resetDays = days) else it })
-        scheduleSave()
+    fun setResetDays(id: String, days: Int) = mutate { db ->
+        db.copy(tolerance = db.tolerance.map { if (it.id == id) it.copy(resetDays = days) else it })
     }
 
     // --- Import / export ---
@@ -188,9 +235,13 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
             }
         }
         val existing = _db.value.experiences.map { it.id }.toSet()
-        val added = incoming.filter { it.id !in existing }
-        set(_db.value.copy(experiences = _db.value.experiences + added))
-        rebuildTolerance()
+        // Une session ou une prise importée après avoir été supprimée doit pouvoir revenir : nouvel identifiant.
+        val gone = _db.value.deleted.toSet()
+        val added = incoming.filter { it.id !in existing }.map { e ->
+            val id = if (e.id in gone) newId() else e.id
+            e.copy(id = id, ingestions = e.ingestions.map { it.copy(id = if (it.id in gone) newId() else it.id, experienceId = id) })
+        }
+        if (added.isNotEmpty()) mutate { db -> db.copy(experiences = db.experiences + added) }
         return added.size
     }
 
@@ -225,7 +276,5 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
         )
     }
 
-    fun replaceAll(db: JournalDB) { set(db); rebuildTolerance() }
-
-    fun eraseAll() { set(JournalDB(deleted = _db.value.experiences.map { it.id } + _db.value.deleted)) }
+    fun eraseAll() = mutate { db -> JournalDB(deleted = (db.experiences.map { it.id } + db.deleted).distinct()) }
 }

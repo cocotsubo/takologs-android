@@ -1,5 +1,20 @@
 package com.takohelp.takologs.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import com.takohelp.takologs.core.SocialPerson
+import com.takohelp.takologs.notify.ContactShortcuts
+import com.takohelp.takologs.ui.ContactAvatar
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -82,6 +98,12 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
         }.getOrDefault(emptyList())
     }
     val hidden = settings.homeHidden
+    val friends by app.social.contacts.collectAsState()
+    val threads by app.chat.threads.collectAsState()
+    val pinned by app.social.pinned.collectAsState()
+    val saveFailed by app.journal.saveFailed.collectAsState()
+    val chatOn by app.chat.enabled.collectAsState()
+    val people = remember(friends, threads, pinned, chatOn) { ContactShortcuts.top(app, 6) }
 
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
@@ -90,7 +112,7 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fadeIn(settings.reduceMotion)) {
-                Image(painterResource(R.drawable.logo_glyph), null, Modifier.size(44.dp))
+                Image(painterResource(R.drawable.logo_glyph), null, Modifier.size(44.dp), colorFilter = ColorFilter.tint(p.foreground))
                 Column(Modifier.padding(start = 10.dp)) {
                     Text("TakoLogs", style = MaterialTheme.typography.headlineMedium, color = p.foreground)
                     Text(
@@ -99,6 +121,12 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
                     )
                 }
             }
+        }
+
+        if (saveFailed) item {
+            RiskBanner(RiskKind.DANGER, tl("Journal non enregistré", "Journal not saved"),
+                tl("Le téléphone n’a pas pu l’écrire, sans doute faute de place. Libère de l’espace et garde l’app ouverte : elle réessaie toute seule.",
+                    "Your phone couldn’t write it, probably because storage is full. Free some space and keep the app open: it retries by itself."))
         }
 
         // Session en cours, épinglée en haut, mise à jour en temps réel.
@@ -125,14 +153,14 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
                         style = MaterialTheme.typography.labelSmall, color = p.secondary)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { nav.navigate("add?exp=${live.experience.id}&slug=") }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Add, null); Text(tl(" Prise", " Dose"))
+                    Button(onClick = { nav.navigate("add?exp=${live.experience.id}&slug=") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        Icon(Icons.Default.Add, null); Text(tl(" Prise", " Dose"), maxLines = 1, softWrap = false)
                     }
-                    FilledTonalButton(onClick = { nav.navigate("note/${live.experience.id}") }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.EditNote, null); Text(" Note")
+                    FilledTonalButton(onClick = { nav.navigate("note/${live.experience.id}") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        Icon(Icons.Default.EditNote, null); Text(" Note", maxLines = 1, softWrap = false)
                     }
-                    FilledTonalButton(onClick = { nav.navigate("checkin/${live.experience.id}") }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Favorite, null); Text(tl(" Point", " Check"))
+                    FilledTonalButton(onClick = { nav.navigate("checkin/${live.experience.id}") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        Icon(Icons.Default.Favorite, null); Text(tl(" Point", " Check"), maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -156,6 +184,8 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
                 QuickAction("🆘", tl("Urgence", "Help"), Modifier.weight(1f)) { nav.navigate("resources") }
             }
         }
+
+        if (people.isNotEmpty() && "contacts" !in hidden) item { HomeContacts(nav, people) }
 
         val nextMed = meds.filter { it.active }.mapNotNull { m -> app.pharmacy.nextDose(m)?.let { m to it } }.minByOrNull { it.second }
         if (nextMed != null && "meds" !in hidden) item {
@@ -207,7 +237,40 @@ private fun QuickAction(emoji: String, label: String, modifier: Modifier, onClic
     TakoCard(modifier = modifier, onClick = onClick, padding = 10.dp) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(emoji, fontSize = 22.sp)
-            Text(label, style = MaterialTheme.typography.labelMedium, color = p.foreground, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = p.foreground, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** Contacts en un geste ; appui long : message, appels, raccourci. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeContacts(nav: NavHostController, people: List<SocialPerson>) {
+    val app = TakoApp.instance
+    val p = LocalPalette.current
+    val unread by app.chat.unread.collectAsState()
+    var menu by remember { mutableStateOf<String?>(null) }
+    var refused by remember { mutableStateOf<String?>(null) }
+    val call = rememberCaller { refused = it }
+    Notice(refused) { refused = null }
+    TakoCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Contacts", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = p.accent)
+            Text("TakoApp", Modifier.clickable { nav.navigate("chat") }, style = MaterialTheme.typography.labelLarge, color = p.secondary)
+        }
+        ScrollRow(14) {
+            people.forEach { c ->
+                Column(Modifier.width(64.dp).combinedClickable(onLongClick = { menu = c.id }, onLongClickLabel = tl("Plus d’options", "More options"), onClick = { nav.navigate("messages/${c.id}") }), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box {
+                        ContactAvatar(c, 54.dp)
+                        (unread[c.id] ?: 0).let { n ->
+                            if (n > 0) Box(Modifier.align(Alignment.TopEnd).clip(CircleShape).background(p.danger).padding(horizontal = 6.dp, vertical = 1.dp)) { Text("${minOf(n, 99)}", style = MaterialTheme.typography.labelSmall, color = Color.White) }
+                        }
+                        DropdownMenu(menu == c.id, { menu = null }) { ContactMenuItems(nav, c.id, { menu = null }, call) }
+                    }
+                    Text(c.display, style = MaterialTheme.typography.labelSmall, color = p.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }

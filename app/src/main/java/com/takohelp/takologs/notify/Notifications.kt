@@ -14,7 +14,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.takohelp.takologs.MainActivity
+import com.takohelp.takologs.TakoActivity
 import com.takohelp.takologs.R
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.CurveMath
@@ -52,7 +52,7 @@ object Notifier {
     fun deepLink(ctx: Context, link: String, req: Int): PendingIntent =
         PendingIntent.getActivity(
             ctx, req,
-            Intent(Intent.ACTION_VIEW, Uri.parse(link), ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            Intent(Intent.ACTION_VIEW, Uri.parse(link), ctx, TakoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -224,5 +224,6 @@ class BootReceiver : BroadcastReceiver() {
         Reminders.schedulePharmacy(ctx)
         Reminders.scheduleSessionReminders(ctx)
         Notifier.updateSession(ctx)
+        ChatAlerts.schedule(ctx.applicationContext as TakoApp)
     }
 }

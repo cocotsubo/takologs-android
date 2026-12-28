@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Même page que l'app iPhone (Core/Calls.swift), seul le lien avec l'app change. Aucune ressource extérieure. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob: mediastream:">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:transparent}
+#remote{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:transparent}
+#local{position:fixed;top:120px;right:16px;width:104px;height:150px;object-fit:cover;border-radius:18px;transform:scaleX(-1);display:none;box-shadow:0 6px 22px rgba(0,0,0,.35);transition:opacity .25s}
+</style></head><body>
+<video id="remote" autoplay playsinline></video>
+<video id="local" autoplay playsinline muted></video>
+<script>
+const TL = {};
+(function(){
+  const ice = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
+  let pc = null, stream = null, video = false, facing = "user";
+  const post = (m) => { try { window.tako.post(JSON.stringify(m)); } catch (e) {} };
+  const err = (e) => post({ type: "error", message: String((e && (e.name + " " + e.message)) || e) });
+  function fp(sdp) { const m = /a=fingerprint:\S+ ([0-9A-Fa-f:]+)/.exec(sdp || ""); return m ? m[1].toUpperCase() : ""; }
+  async function media(v) {
+    video = v;
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: v ? { facingMode: facing, width: { ideal: 960 }, height: { ideal: 540 } } : false });
+    const l = document.getElementById("local"); l.srcObject = stream; l.style.display = v ? "block" : "none";
+    document.getElementById("remote").style.opacity = v ? 1 : 0;
+  }
+  function make() {
+    pc = new RTCPeerConnection({ iceServers: ice, bundlePolicy: "max-bundle" });
+    stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+    pc.ontrack = (e) => { const r = document.getElementById("remote"); if (e.streams[0] && r.srcObject !== e.streams[0]) r.srcObject = e.streams[0]; r.play().catch(() => {}); };
+    pc.onconnectionstatechange = () => {
+      post({ type: "state", state: pc.connectionState });
+      if (pc.connectionState === "connected") post({ type: "fp", local: fp(pc.localDescription && pc.localDescription.sdp), remote: fp(pc.remoteDescription && pc.remoteDescription.sdp) });
+    };
+  }
+  function gathered() {
+    return new Promise((res) => {
+      if (pc.iceGatheringState === "complete") return res();
+      const t = setTimeout(res, 4000);
+      pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
+    });
+  }
+  TL.caller = async (v) => { try { await media(v); make(); await pc.setLocalDescription(await pc.createOffer()); await gathered(); post({ type: "offer", sdp: pc.localDescription.sdp }); } catch (e) { err(e); } };
+  TL.callee = async (v, sdp) => { try { await media(v); make(); await pc.setRemoteDescription({ type: "offer", sdp: sdp }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(); post({ type: "answer", sdp: pc.localDescription.sdp }); } catch (e) { err(e); } };
+  TL.answer = async (sdp) => { try { await pc.setRemoteDescription({ type: "answer", sdp: sdp }); } catch (e) { err(e); } };
+  TL.mute = (on) => { if (stream) stream.getAudioTracks().forEach((t) => t.enabled = !on); };
+  TL.camera = (on) => { if (stream) stream.getVideoTracks().forEach((t) => t.enabled = on); document.getElementById("local").style.opacity = on ? 1 : 0; };
+  TL.flip = async () => {
+    if (!video || !pc || !stream) return;
+    facing = facing === "user" ? "environment" : "user";
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 540 } } });
+      const nt = s.getVideoTracks()[0];
+      const sender = pc.getSenders().find((x) => x.track && x.track.kind === "video");
+      if (sender) await sender.replaceTrack(nt);
+      stream.getVideoTracks().forEach((t) => { t.stop(); stream.removeTrack(t); });
+      stream.addTrack(nt);
+      const l = document.getElementById("local"); l.srcObject = stream; l.style.transform = facing === "user" ? "scaleX(-1)" : "none";
+    } catch (e) {}
+  };
+  TL.hangup = () => { try { if (pc) pc.close(); } catch (e) {} if (stream) stream.getTracks().forEach((t) => t.stop()); pc = null; stream = null; };
+})();
+</script></body></html>

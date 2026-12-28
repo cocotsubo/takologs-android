@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -38,10 +40,12 @@ import androidx.navigation.NavHostController
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.L10n
 import com.takohelp.takologs.core.NetError
+import com.takohelp.takologs.core.TrophyEvent
 import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.notify.Reminders
 import com.takohelp.takologs.ui.ChipFlow
+import com.takohelp.takologs.ui.FantasyTheme
 import com.takohelp.takologs.ui.LocalPalette
 import com.takohelp.takologs.ui.NumberStepper
 import com.takohelp.takologs.ui.TakoCard
@@ -51,14 +55,14 @@ import com.takohelp.takologs.ui.themePresets
 import kotlinx.coroutines.launch
 
 @Composable
-private fun ToggleRow(title: String, subtitle: String? = null, value: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(title: String, subtitle: String? = null, value: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().toggleable(value, role = Role.Switch, onValueChange = onChange), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = p.foreground)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = p.secondary)
         }
-        Switch(value, onChange)
+        Switch(value, null)
     }
 }
 
@@ -75,7 +79,7 @@ fun SettingsScreen(nav: NavHostController) {
     val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching { ctx.contentResolver.openOutputStream(uri)?.use { it.write(app.journal.exportJSON().toByteArray()) } }
-            .onSuccess { message = tl("Journal exporté.", "Journal exported.") }.onFailure { message = tl("Export impossible.", "Export failed.") }
+            .onSuccess { message = tl("Journal exporté.", "Journal exported."); app.trophies.event(TrophyEvent.EXPORT) }.onFailure { message = tl("Export impossible.", "Export failed.") }
     }
     val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -91,6 +95,11 @@ fun SettingsScreen(nav: NavHostController) {
         }.getOrElse { tl("Fichier non reconnu (export TakoLogs ou PsychonautWiki Journal attendu).", "Unrecognised file (TakoLogs or PsychonautWiki Journal export expected).") }
     }
 
+    fun applyTheme(t: FantasyTheme?, hue: Float?) {
+        app.prefs.update { it.copy(fantasy = t?.id ?: "", hue = hue ?: it.hue) }
+        app.trophies.event(TrophyEvent.THEME)
+    }
+
     TakoScreen(tl("Réglages", "Settings"), { nav.popBackStack() }) { m ->
         Column(m.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             message?.let { TakoCard(tint = p.accent) { Text(it, color = p.foreground) } }
@@ -100,8 +109,14 @@ fun SettingsScreen(nav: NavHostController) {
             }
             TakoCard {
                 Text(tl("Apparence", "Appearance"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
-                ChipFlow { themePresets.forEach { t -> TakoChip("${t.emoji} ${t.name}", s.hue == t.hue) { app.prefs.update { it.copy(hue = t.hue) } } } }
-                ChipFlow {
+                ChipFlow { themePresets.forEach { t -> TakoChip("${t.emoji} ${t.name}", s.fantasy.isEmpty() && s.hue == t.hue) { applyTheme(null, t.hue) } } }
+                Text(tl("Thèmes complets", "Full themes"), style = MaterialTheme.typography.titleSmall, color = p.foreground)
+                FantasyThemePicker(s.fantasy) { applyTheme(it, null) }
+                ToggleRow(tl("Changer aussi l’icône de l’app", "Also change the app icon"), tl("Selon le lanceur, l’icône peut disparaître de l’écran d’accueil : elle reste dans la liste des apps.", "Depending on your launcher, the icon may leave the home screen: it stays in the app list."), s.themeIcon) { v ->
+                    app.prefs.update { it.copy(themeIcon = v) }
+                }
+                AppIconPicker(AppIcons.wanted(s)) { id -> app.prefs.update { it.copy(appIcon = id, themeIcon = false) } }
+                if (s.fantasy.isEmpty()) ChipFlow {
                     listOf("system" to tl("Système", "System"), "light" to tl("Clair", "Light"), "dark" to tl("Sombre", "Dark")).forEach { (k, l) ->
                         TakoChip(l, s.appearance == k) { app.prefs.update { it.copy(appearance = k) } }
                     }
@@ -121,18 +136,23 @@ fun SettingsScreen(nav: NavHostController) {
                 NumberStepper(tl("Rappel « Faire un point » (min)", "“Check in” reminder (min)"), s.checkInReminderMinutes.toDouble(), 15.0, 0.0, 240.0) { v ->
                     app.prefs.update { it.copy(checkInReminderMinutes = v.toInt()) }; Reminders.scheduleSessionReminders(ctx)
                 }
-                if (!Notifier.canPost(ctx)) FilledTonalButton(onClick = { (ctx as? com.takohelp.takologs.MainActivity)?.askNotificationPermission() }) { Text(tl("Autoriser les notifications", "Allow notifications")) }
+                if (!Notifier.canPost(ctx)) FilledTonalButton(onClick = { (ctx as? com.takohelp.takologs.TakoActivity)?.askNotificationPermission() }) { Text(tl("Autoriser les notifications", "Allow notifications")) }
             }
             TakoCard {
                 Text(tl("Accueil", "Home"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
-                listOf("recent" to tl("Sessions récentes", "Recent sessions"), "meds" to tl("Prochain médicament", "Next medication"), "alerts" to tl("Alertes de laboratoires", "Lab alerts"), "tips" to tl("Conseil du jour", "Tip of the day")).forEach { (k, l) ->
+                listOf("contacts" to tl("Contacts TakoApp", "TakoApp contacts"), "recent" to tl("Sessions récentes", "Recent sessions"), "meds" to tl("Prochain médicament", "Next medication"), "alerts" to tl("Alertes de laboratoires", "Lab alerts"), "tips" to tl("Conseil du jour", "Tip of the day")).forEach { (k, l) ->
                     ToggleRow(l, null, k !in s.homeHidden) { v -> app.prefs.update { it.copy(homeHidden = if (v) it.homeHidden - k else it.homeHidden + k) } }
                 }
             }
             TakoCard {
+                Text(tl("Découvrir", "Discover"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
+                FilledTonalButton(onClick = { nav.navigate("tour") }, modifier = Modifier.fillMaxWidth()) { Text(tl("Revoir la présentation de la 60.0", "Replay the 60.0 tour")) }
+                FilledTonalButton(onClick = { app.prefs.update { it.copy(onboarded = false) } }, modifier = Modifier.fillMaxWidth()) { Text(tl("Revoir l’écran de bienvenue", "Replay the welcome screen")) }
+            }
+            TakoCard {
                 Text(tl("Données", "Data"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
-                Text(tl("Ton journal est stocké uniquement sur ce téléphone (exclu des sauvegardes automatiques). Exporte-le pour le garder ou le transférer sur iPhone.",
-                    "Your journal is stored only on this phone (excluded from automatic backups). Export it to keep it or move it to an iPhone."),
+                Text(tl("Sans compte, ton journal est stocké uniquement sur ce téléphone (exclu des sauvegardes automatiques). Avec un compte, il est aussi synchronisé avec le serveur TakoLogs. Exporte-le pour le garder ou le transférer sur iPhone.",
+                    "Without an account, your journal is stored only on this phone (excluded from automatic backups). With an account, it is also synced with the TakoLogs server. Export it to keep it or move it to an iPhone."),
                     style = MaterialTheme.typography.bodySmall, color = p.secondary)
                 FilledTonalButton(onClick = { exportJson.launch("TakoLogs-${java.time.LocalDate.now()}.json") }, modifier = Modifier.fillMaxWidth()) { Text(tl("Exporter (JSON TakoLogs)", "Export (TakoLogs JSON)")) }
                 FilledTonalButton(onClick = { exportCsv.launch("TakoLogs-${java.time.LocalDate.now()}.csv") }, modifier = Modifier.fillMaxWidth()) { Text(tl("Exporter en CSV", "Export as CSV")) }
@@ -152,7 +172,7 @@ fun SettingsScreen(nav: NavHostController) {
     if (confirmErase) AlertDialog(
         onDismissRequest = { confirmErase = false },
         title = { Text(tl("Tout effacer ?", "Erase everything?")) },
-        text = { Text(tl("Toutes les sessions de ce téléphone seront supprimées (et sur le serveur à la prochaine synchro). Exporte d’abord si tu veux les garder.", "All sessions on this phone will be deleted (and on the server at next sync). Export first if you want to keep them.")) },
+        text = { Text(tl("Toutes les sessions de ce téléphone seront supprimées. Si tu es connecté, elles le seront aussi sur ton compte et tes autres appareils dès la prochaine synchro, qui peut être automatique. Exporte d’abord si tu veux les garder.", "All sessions on this phone will be deleted. If you are signed in, they will also be deleted from your account and your other devices at the next sync, which can be automatic. Export first if you want to keep them.")) },
         confirmButton = { TextButton(onClick = { app.journal.eraseAll(); confirmErase = false; message = tl("Journal effacé.", "Journal erased.") }) { Text(tl("Effacer", "Erase"), color = p.danger) } },
         dismissButton = { TextButton(onClick = { confirmErase = false }) { Text(tl("Annuler", "Cancel")) } },
     )
@@ -164,6 +184,7 @@ fun AccountScreen(nav: NavHostController) {
     val p = LocalPalette.current
     val user by app.account.user.collectAsState()
     val status by app.account.status.collectAsState()
+    val summary by app.account.summary.collectAsState()
     val s by app.prefs.settings.collectAsState()
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
@@ -196,7 +217,14 @@ fun AccountScreen(nav: NavHostController) {
                         (status ?: "") + (if (s.lastSync > 0) "\n" + tl("Dernière synchro : ", "Last sync: ") + L10n.dateTime(s.lastSync) else ""),
                         style = MaterialTheme.typography.bodySmall, color = p.secondary,
                     )
-                    Button(onClick = { run { app.account.sync(app.journal) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(tl("Synchroniser maintenant", "Sync now")) }
+                    summary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = p.secondary) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tl("Synchronisation automatique", "Automatic sync"), Modifier.weight(1f), color = p.foreground)
+                        Switch(s.autoSync, { v -> app.prefs.update { it.copy(autoSync = v) } })
+                    }
+                    Text(tl("À l’ouverture de l’app et peu après chaque modification.", "When the app opens and shortly after each change."),
+                        style = MaterialTheme.typography.labelSmall, color = p.secondary)
+                    Button(onClick = { run { if (app.account.sync(app.journal)) app.trophies.event(TrophyEvent.SYNC) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(tl("Synchroniser maintenant", "Sync now")) }
                     TextButton(onClick = { run { app.account.logout() } }) { Text(tl("Se déconnecter", "Sign out"), color = p.danger) }
                 }
             } else {

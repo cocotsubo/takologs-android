@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,11 +58,15 @@ import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.CurveMath
 import com.takohelp.takologs.core.CustomSubstance
 import com.takohelp.takologs.core.L10n
+import com.takohelp.takologs.core.PWCurves
 import com.takohelp.takologs.core.Route
 import com.takohelp.takologs.core.Substance
+import com.takohelp.takologs.core.TrophyEvent
+import com.takohelp.takologs.core.curveFor
 import com.takohelp.takologs.core.fmtDuration
 import com.takohelp.takologs.core.fmtNumber
 import com.takohelp.takologs.core.norm
+import com.takohelp.takologs.core.pwRoutes
 import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.ui.ChipFlow
 import com.takohelp.takologs.ui.CurveSeries
@@ -70,6 +77,7 @@ import com.takohelp.takologs.ui.RiskKind
 import com.takohelp.takologs.ui.SectionHeader
 import com.takohelp.takologs.ui.SessionCurve
 import com.takohelp.takologs.ui.StatTile
+import com.takohelp.takologs.ui.SubstanceMolecule
 import com.takohelp.takologs.ui.TakoCard
 import com.takohelp.takologs.ui.TakoChip
 import com.takohelp.takologs.ui.TakoScreen
@@ -161,6 +169,7 @@ fun SubstanceScreen(nav: NavHostController, slug: String) {
     val db by app.journal.db.collectAsState()
     val settings by app.prefs.settings.collectAsState()
     var styling by remember { mutableStateOf(false) }
+    LaunchedEffect(slug) { app.trophies.event(TrophyEvent.CARD_READ) }
     if (s == null) {
         TakoScreen("Substance", { nav.popBackStack() }) { m -> Text(tl("Fiche introuvable.", "Card not found."), m.padding(16.dp)) }
         return
@@ -187,7 +196,7 @@ fun SubstanceScreen(nav: NavHostController, slug: String) {
                             if (s.displayChem.isNotBlank()) Text(s.displayChem, style = MaterialTheme.typography.bodySmall, color = p.secondary)
                             if (s.displayAliases.isNotEmpty()) Text(s.displayAliases.take(6).joinToString(", "), style = MaterialTheme.typography.bodySmall, color = p.secondary)
                         }
-                        ThemeAnimation(s, settings.reduceMotion)
+                        SubstanceMolecule(s.slug, settings.reduceMotion) { ThemeAnimation(s, settings.reduceMotion) }
                     }
                     Text(s.displaySummary, style = MaterialTheme.typography.bodyMedium, color = p.foreground)
                     Button(onClick = { nav.navigate("add?exp=&slug=${s.slug}") }) { Text(tl("Noter une prise", "Log a dose")) }
@@ -233,18 +242,7 @@ fun SubstanceScreen(nav: NavHostController, slug: String) {
                 }
             }
 
-            if (s.totalMin.isNotEmpty()) item {
-                val params = s.curve
-                val start = 0L
-                TakoCard {
-                    Text(tl("Durées (estimation)", "Durations (estimate)"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
-                    SessionCurve(listOf(CurveSeries(s.displayName, color, listOf(CurveMath.Item(start, params, 0.88)))), start, start + (params.total * 60_000 * 1.05).toLong(), null, height = 110.dp, showAxis = false)
-                    KeyValue(tl("Montée", "Onset"), range(s.onsetMin))
-                    KeyValue(tl("Pic", "Peak"), range(s.peakMin))
-                    KeyValue(tl("Durée totale", "Total"), range(s.totalMin))
-                    if (s.afterMin.isNotEmpty()) KeyValue(tl("Effets résiduels", "After-effects"), range(s.afterMin))
-                }
-            }
+            if (s.totalMin.isNotEmpty() || s.pwRoutes.isNotEmpty()) item { DurationCard(s, color) }
 
             if (s.displayPositive.isNotEmpty() || s.displayNegative.isNotEmpty()) item {
                 TakoCard {
@@ -274,6 +272,44 @@ fun SubstanceScreen(nav: NavHostController, slug: String) {
         }
     }
     if (styling) StyleDialog(s) { styling = false }
+}
+
+/** Durées propres à la substance, voie par voie (PsychonautWiki), sinon celles de la fiche. */
+@Composable
+private fun DurationCard(s: Substance, color: Color) {
+    val p = LocalPalette.current
+    val ctx = LocalContext.current
+    val routes = s.pwRoutes
+    var route by remember(s.slug) { mutableStateOf(PWCurves.phases(s.slug, null, s.doses.firstOrNull()?.let { Route.normalize(it.route) })?.first) }
+    val phases = route?.let { PWCurves.phases(s.slug, it)?.second }
+    val params = s.curveFor(route)
+    TakoCard {
+        Text(tl("Durées (estimation)", "Durations (estimate)"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
+        if (routes.size > 1) ScrollRow { routes.forEach { r -> TakoChip(Route.label(r), r == route) { route = r } } }
+        SessionCurve(listOf(CurveSeries(s.displayName, color, listOf(CurveMath.Item(0L, params, 0.88)))), 0L, (params.total * 60_000 * 1.05).toLong(), null, height = 110.dp, showAxis = false)
+        if (phases != null) {
+            phases.onset?.let { KeyValue(tl("Délai", "Onset"), range(it)) }
+            phases.comeup?.let { KeyValue(tl("Montée", "Come-up"), range(it)) }
+            phases.peak?.let { KeyValue(tl("Pic", "Peak"), range(it)) }
+            phases.offset?.let { KeyValue(tl("Descente", "Offset"), range(it)) }
+            phases.total?.let { KeyValue(tl("Durée totale", "Total"), range(it)) }
+            phases.after?.let { KeyValue(tl("Effets résiduels", "After-effects"), range(it)) }
+            val url = PWCurves.table[s.slug]?.url
+            Text(
+                tl("Durées ${Route.label(route!!).lowercase()} : ", "${Route.label(route!!)} durations: ") + PWCurves.ATTRIBUTION,
+                style = MaterialTheme.typography.bodySmall, color = if (url != null) p.accent else p.secondary,
+                modifier = if (url != null) Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } else Modifier,
+            )
+        } else {
+            KeyValue(tl("Délai", "Onset"), range(s.onsetMin))
+            KeyValue(tl("Pic", "Peak"), range(s.peakMin))
+            KeyValue(tl("Durée totale", "Total"), range(s.totalMin))
+            if (s.afterMin.isNotEmpty()) KeyValue(tl("Effets résiduels", "After-effects"), range(s.afterMin))
+            if (!s.isCustom) Text(tl("Durées types de la famille : pas encore de données propres à cette substance.", "Typical durations for this family: no substance-specific data yet."),
+                style = MaterialTheme.typography.bodySmall, color = p.secondary)
+        }
+        Text(tl("Estimation théorique, pas une mesure dans ton corps.", "Theoretical estimate, not a measurement in your body."), style = MaterialTheme.typography.bodySmall, color = p.secondary)
+    }
 }
 
 private fun range(a: List<Double>) = when {

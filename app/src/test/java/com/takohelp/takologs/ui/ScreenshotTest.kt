@@ -9,7 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.takohelp.takologs.MainActivity
+import com.takohelp.takologs.TakoActivity
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.Ingestion
 import com.takohelp.takologs.core.L10n
@@ -40,7 +40,7 @@ class ScreenshotTest {
         Locale.setDefault(Locale.FRANCE)
         L10n.isFrench = true
         app = ApplicationProvider.getApplicationContext()
-        app.prefs.update { it.copy(onboarded = true, name = "Alex", reduceMotion = true) }
+        app.prefs.update { it.copy(onboarded = true, tour = 60, name = "Alex", reduceMotion = true) }
         app.ensureCatalog()
         val now = System.currentTimeMillis()
         val h = 3_600_000L
@@ -67,7 +67,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(800)
     }
 
-    private fun back(sc: ActivityScenario<MainActivity>) {
+    private fun back(sc: ActivityScenario<TakoActivity>) {
         sc.onActivity { a -> a.onBackPressedDispatcher.onBackPressed() }
         compose.mainClock.advanceTimeBy(1500)
         compose.waitForIdle()
@@ -75,15 +75,18 @@ class ScreenshotTest {
 
     @Test fun captureMainScreens() {
         compose.mainClock.autoAdvance = false
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(TakoActivity::class.java).use {
             shot("01-accueil")
-            tap("Logs"); shot("02-logs")
+            // Texte exact : « TakoLogs », en titre de l'accueil, contient aussi « Logs ».
+            compose.onAllNodesWithText("Logs").onFirst().performClick(); compose.mainClock.advanceTimeBy(800); shot("02-logs")
             tap("Soirée chez Sam"); shot("03-session")
             back(it)
             tap("Substances"); shot("04-substances")
             tap("MDMA"); shot("05-fiche")
             back(it)
-            tap("Tako"); shot("06-takoai")
+            tap("TakoApp"); shot("06-takoapp")
+            tap("Pose-moi tes questions"); shot("06-takoai")
+            back(it)
             tap("Plus"); shot("07-plus")
             tap("Sevrage et objectifs"); shot("08-sevrage")
             back(it)
@@ -95,7 +98,7 @@ class ScreenshotTest {
 
     @Test fun captureAddIngestion() {
         compose.mainClock.autoAdvance = false
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(TakoActivity::class.java).use {
             tap("Prise"); shot("11-ajout-prise")
         }
     }

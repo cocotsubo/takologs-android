@@ -12,11 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,17 +30,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.Catalog
 import com.takohelp.takologs.core.Ingestion
-import com.takohelp.takologs.core.L10n
+import com.takohelp.takologs.core.CannabisForm
 import com.takohelp.takologs.core.Route
 import com.takohelp.takologs.core.Substance
+import com.takohelp.takologs.core.TrophyEvent
 import com.takohelp.takologs.core.fmtNumber
+import com.takohelp.takologs.core.quickEntries
 import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.ui.ChipFlow
 import com.takohelp.takologs.ui.LocalPalette
@@ -51,13 +53,12 @@ import com.takohelp.takologs.ui.TakoScreen
 import java.time.Instant
 import java.time.ZoneId
 
-private val units = listOf("mg", "µg", "g", "ml", "cl", "verre", "taffe", "comprimé", "goutte", "UI")
+private val units = listOf("mg", "µg", "g", "ml", "cl", "verre", "taffe", "comprimé", "gélule", "goutte", "UI")
 
 @Composable
 fun AddIngestionScreen(nav: NavHostController, expArg: String?, slugArg: String?) {
     val app = TakoApp.instance
     val p = LocalPalette.current
-    val ctx = LocalContext.current
     var query by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<Substance?>(app.catalog.substance(slugArg?.ifBlank { null })) }
     var freeName by remember { mutableStateOf("") }
@@ -65,7 +66,9 @@ fun AddIngestionScreen(nav: NavHostController, expArg: String?, slugArg: String?
     var doseText by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf("mg") }
     var time by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var end by remember { mutableStateOf<Long?>(null) }
     var notes by remember { mutableStateOf("") }
+    val quick = remember { quickEntries(app.journal.experiences, app.catalog) }
     val current = remember { app.journal.experience(expArg?.ifBlank { null }) ?: app.journal.recentExperience() }
     var target by remember { mutableStateOf(current?.id) }
     var confirmHeavy by remember { mutableStateOf(false) }
@@ -77,7 +80,8 @@ fun AddIngestionScreen(nav: NavHostController, expArg: String?, slugArg: String?
         val last = app.prefs.lastDose(name)
         val r = s?.doses?.firstOrNull()
         route = last?.third ?: r?.route?.let { Route.normalize(it) } ?: "Orale"
-        unit = last?.second ?: r?.unit ?: "mg"
+        // Médicaments en association (Izalgi, Lamaline…) : on compte en gélules ou en comprimés.
+        unit = last?.second ?: r?.unit ?: if (s?.category == "medication") { if ("gélule" in s.summary.lowercase()) "gélule" else "comprimé" } else "mg"
         doseText = ""
     }
     androidx.compose.runtime.LaunchedEffect(Unit) { picked?.let { choose(it) } }
@@ -93,13 +97,15 @@ fun AddIngestionScreen(nav: NavHostController, expArg: String?, slugArg: String?
         val ing = Ingestion(
             substanceName = name, slug = picked?.slug, route = route, dose = dose, doseUnit = unit,
             color = app.prefs.colorHex(picked, name),
-            ingestionTime = time, notes = notes.trim(),
+            ingestionTime = time, notes = notes.trim(), endTime = end?.takeIf { it > time },
         )
         val id = app.journal.add(ing, target)
+        app.trophies.event(TrophyEvent.ADD_DOSE)
         nav.popBackStack()
         if (expArg.isNullOrBlank()) nav.navigate("session/$id")
     }
 
+    val results = remember(query, app.catalog.custom) { app.catalog.search(query, limit = 30) }
     TakoScreen(tl("Ajouter une prise", "Add a dose"), { nav.popBackStack() }) { m ->
         LazyColumn(m.fillMaxSize().imePadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (picked == null) {
@@ -107,7 +113,14 @@ fun AddIngestionScreen(nav: NavHostController, expArg: String?, slugArg: String?
                     OutlinedTextField(query, { query = it; freeName = it }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(tl("Substance", "Substance")) }, placeholder = { Text(tl("Nom, alias, famille…", "Name, alias, family…")) })
                 }
-                val results = app.catalog.search(query, limit = 30)
+                if (query.isEmpty() && quick.isNotEmpty()) item {
+                    QuickHistoryStrip(quick) { e ->
+                        freeName = e.name
+                        choose(e.substance)
+                        freeChosen = e.substance == null
+                        route = e.route; unit = e.unit; doseText = e.dose?.let(::fmtNumber) ?: ""
+                    }
+                }
                 items(results, key = { it.slug }) { s ->
                     TakoCard(onClick = { choose(s) }, padding = 12.dp) {
                         Row {
@@ -125,6 +138,8 @@ fun AddIngestionScreen(nav: NavHostController, expArg: String?, slugArg: String?
                     }
                 }
             }
+            if (picked?.slug == "caffeine") item { CoffeeCard({ doseText = fmtNumber(it); unit = "mg" }, notes) { notes = it } }
+            if (picked?.slug in CannabisForm.slugs) item { CannabisFormCard({ route = it }, notes) { notes = it } }
             if (picked != null || freeChosen) {
                 item {
                     TakoCard {
@@ -146,12 +161,7 @@ fun AddIngestionScreen(nav: NavHostController, expArg: String?, slugArg: String?
                             )
                         }
                         if (level != null) Text(tl("Niveau : ", "Level: ") + level.label, color = Color(level.color), style = MaterialTheme.typography.titleSmall)
-                        Text(tl("Heure de prise", "Time taken"), style = MaterialTheme.typography.titleSmall, color = p.foreground)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(onClick = { pickDate(ctx, time) { time = it } }) { Text(L10n.shortDate(time)) }
-                            FilledTonalButton(onClick = { pickTime(ctx, time) { time = it } }) { Text(L10n.time(time)) }
-                            TextButton(onClick = { time = System.currentTimeMillis() }) { Text(tl("Maintenant", "Now")) }
-                        }
+                        IntakeTimeFields(time, { time = it }, end, { end = it })
                         OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text(tl("Note (facultatif)", "Note (optional)")) })
                     }
                 }
@@ -203,33 +213,31 @@ fun pickTime(ctx: android.content.Context, current: Long, onPick: (Long) -> Unit
 
 @Composable
 fun EditIngestionDialog(ing: Ingestion, onDismiss: () -> Unit, onDelete: () -> Unit, onSave: (Ingestion) -> Unit) {
-    val ctx = LocalContext.current
     var doseText by remember { mutableStateOf(ing.dose?.let { fmtNumber(it) } ?: "") }
     var unit by remember { mutableStateOf(ing.doseUnit) }
     var route by remember { mutableStateOf(ing.route) }
     var time by remember { mutableLongStateOf(ing.ingestionTime) }
+    var end by remember { mutableStateOf(ing.endTime?.takeIf { it > ing.ingestionTime }) }
     var notes by remember { mutableStateOf(ing.notes) }
     var confirm by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(nameOf(ing)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(doseText, { doseText = it }, label = { Text("Dose") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 ChipFlow { (listOf(unit) + units.take(5)).distinct().forEach { u -> TakoChip(u, unit == u) { unit = u } } }
                 ChipFlow { listOf("Orale", "Insufflée", "Fumée", "Sublinguale", "Inhalée", route).distinct().forEach { r -> TakoChip(Route.label(r), route == r) { route = r } } }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { pickDate(ctx, time) { time = it } }) { Text(L10n.shortDate(time)) }
-                    FilledTonalButton(onClick = { pickTime(ctx, time) { time = it } }) { Text(L10n.time(time)) }
-                }
+                IntakeTimeFields(time, { time = it }, end, { end = it }, showNow = false)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Note") })
-                TextButton(onClick = { confirm = true }) { Text(if (confirm) tl("Toucher encore pour supprimer", "Tap again to delete") else tl("Supprimer la prise", "Delete dose"), color = Color(0xFFC94A40)) }
-                if (confirm) TextButton(onClick = onDelete) { Text(tl("Confirmer la suppression", "Confirm delete"), color = Color(0xFFC94A40)) }
+                TextButton(onClick = { if (confirm) onDelete() else confirm = true }) {
+                    Text(if (confirm) tl("Toucher encore pour supprimer", "Tap again to delete") else tl("Supprimer la prise", "Delete dose"), color = Color(0xFFC94A40))
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                onSave(ing.copy(dose = doseText.replace(',', '.').toDoubleOrNull(), doseUnit = unit, route = route, ingestionTime = time, notes = notes.trim()))
+                onSave(ing.copy(dose = doseText.replace(',', '.').toDoubleOrNull(), doseUnit = unit, route = route, ingestionTime = time, notes = notes.trim(), endTime = end?.takeIf { it > time }))
             }) { Text(tl("Enregistrer", "Save")) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tl("Annuler", "Cancel")) } },

@@ -24,9 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.takohelp.takologs.TakoApp
-import com.takohelp.takologs.core.Catalog
-import com.takohelp.takologs.core.CurveMath
-import com.takohelp.takologs.core.CurveParams
 import com.takohelp.takologs.core.Experience
 import com.takohelp.takologs.core.Ingestion
 import com.takohelp.takologs.core.L10n
@@ -56,26 +53,21 @@ fun emojiOf(i: Ingestion): String = TakoApp.instance.prefs.emoji(substanceOf(i),
 fun doseText(i: Ingestion): String = i.dose?.let { "${fmtNumber(it)} ${i.doseUnit}" } ?: tl("dose inconnue", "unknown dose")
 
 /** Une courbe par substance, à sa couleur (même logique que l'app iOS). */
-fun seriesFor(exp: Experience, p: Palette): List<CurveSeries> {
-    val cat: Catalog = TakoApp.instance.catalog
-    return exp.sortedIngestions.groupBy { norm(it.substanceName) }.values.map { list ->
-        val first = list.first()
-        val s = substanceOf(first)
-        CurveSeries(
-            label = "${emojiOf(first)} ${nameOf(first)}",
-            color = colorOf(first, p),
-            items = list.map { CurveMath.Item(it.ingestionTime, s?.curve ?: CurveParams.fallback, cat.amplitude(s, it.dose, it.doseUnit, it.route)) },
-        )
+fun seriesFor(exp: Experience, p: Palette): List<CurveSeries> =
+    exp.sortedIngestions.zip(TakoApp.instance.journal.ingestionItems(exp)).groupBy { norm(it.first.substanceName) }.values.map { list ->
+        val first = list.first().first
+        CurveSeries("${emojiOf(first)} ${nameOf(first)}", colorOf(first, p), list.map { it.second })
     }
-}
 
 fun sessionRange(exp: Experience): Pair<Long, Long> {
-    val ings = exp.sortedIngestions
-    if (ings.isEmpty()) return exp.experienceDate to exp.experienceDate + 4 * 3_600_000
-    val start = ings.first().ingestionTime - 10 * 60_000
-    val end = ings.maxOf { it.ingestionTime + ((substanceOf(it)?.curve ?: CurveParams.fallback).total * 60_000).toLong() }
-    return start to maxOf(end, start + 60 * 60_000)
+    val items = TakoApp.instance.journal.ingestionItems(exp)
+    if (items.isEmpty()) return exp.experienceDate to exp.experienceDate + 4 * 3_600_000
+    val start = items.first().start - 10 * 60_000
+    return start to maxOf(items.maxOf { it.end }, start + 60 * 60_000)
 }
+
+/** « 21:00 », ou « 21:00 → 21:30 » pour une prise étalée. */
+fun timeText(i: Ingestion): String = L10n.time(i.ingestionTime) + (i.endTime?.takeIf { it > i.ingestionTime }?.let { " → " + L10n.time(it) } ?: "")
 
 /** Dosage cumulé par substance (« 150 mg MDMA · 2 g Alcool »). */
 fun cumulative(exp: Experience): List<String> =
@@ -122,7 +114,7 @@ fun IngestionLine(i: Ingestion, modifier: Modifier = Modifier) {
         }
         Column(Modifier.weight(1f)) {
             Text(nameOf(i), style = MaterialTheme.typography.titleSmall, color = p.foreground)
-            Text("${doseText(i)} · ${com.takohelp.takologs.core.Route.label(i.route)} · ${L10n.time(i.ingestionTime)}", style = MaterialTheme.typography.bodySmall, color = p.secondary)
+            Text("${doseText(i)} · ${com.takohelp.takologs.core.Route.label(i.route)} · ${timeText(i)}", style = MaterialTheme.typography.bodySmall, color = p.secondary)
             if (i.notes.isNotBlank()) Text(i.notes, style = MaterialTheme.typography.bodySmall, color = p.secondary, maxLines = 2)
         }
         if (level != null) {
