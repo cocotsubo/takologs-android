@@ -1,8 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("io.github.takahirom.roborazzi")
 }
+
+// Clé de publication, toujours hors du dépôt : keystore.properties à la racine (ignoré par Git), ou ailleurs avec
+// -PtakologsKeystore=/chemin/keystore.properties. `storeFile` se lit à partir du dossier de ce fichier.
+val keystorePath = findProperty("takologsKeystore") as String?
+val keystoreFile = keystorePath?.let { file(it) } ?: rootProject.file("keystore.properties")
+if (keystorePath != null) require(keystoreFile.exists()) { "Clé de publication introuvable : $keystoreFile" }
+val keystore = Properties().apply { if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) } }
 
 android {
     namespace = "com.takohelp.takologs"
@@ -18,13 +27,22 @@ android {
         versionName = "60.0"
     }
 
+    signingConfigs {
+        if (!keystore.isEmpty) create("publication") {
+            storeFile = keystoreFile.resolveSibling(keystore.getProperty("storeFile"))
+            storePassword = keystore.getProperty("storePassword")
+            keyAlias = keystore.getProperty("keyAlias")
+            keyPassword = keystore.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signée avec la clé de debug tant qu'aucune clé de publication n'est configurée (voir README).
-            signingConfig = signingConfigs.getByName("debug")
+            // Sans la clé de publication, l'APK est signé avec la clé de debug : pour essayer, jamais pour publier.
+            signingConfig = signingConfigs.findByName("publication") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

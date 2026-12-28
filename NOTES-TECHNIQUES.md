@@ -18,7 +18,7 @@ cd android
 ./gradlew recordRoborazziDebug   # régénère les captures dans app/build/outputs/roborazzi/
 ```
 
-**Signature :** pour l'instant la version release est signée avec la clé de debug, pour pouvoir l'installer directement (sideload). Avant le Play Store : crée une clé (`keytool -genkeypair -v -keystore takologs.jks -alias takologs -keyalg RSA -keysize 4096 -validity 10000`), garde-la **hors du dépôt** et remplace `signingConfig` dans `app/build.gradle.kts`. Ne perds jamais cette clé : les mises à jour en dépendent.
+**Signature :** depuis la 60.0, la version release est signée avec la clé de publication (RSA 4096, alias `takologs`, valable jusqu'en 2076). `takologs.jks` et `keystore.properties` restent **hors du dépôt** ; `app/build.gradle.kts` les lit à la racine, ou avec `-PtakologsKeystore=/chemin/keystore.properties`. Sans eux, repli sur la clé de debug, pour essayer seulement. Avant de publier, vérifie l'empreinte avec `apksigner verify --print-certs` : `0B:2C:6F:4F:73:CF:9E:1D:69:B9:62:3C:7C:03:30:64:89:D6:E6:9D:40:EB:22:7F:4C:8B:31:77:30:C9:21:40`. La 50.0 et les versions d'avant avaient une clé de debug : le passage à la 60.0 demande une désinstallation, qui efface aussi médicaments, sevrage et substances perso (ni synchronisés, ni exportés).
 
 ## Organisation
 

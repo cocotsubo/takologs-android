@@ -131,8 +131,10 @@ Des **alertes d'interaction** pendant la session, des avertissements avant une d
 <summary>À savoir sur cet APK</summary>
 
 - Il faut **Android 8.0 ou plus** (API 26).
-- L'APK est signé avec la **clé de debug** d'Android, pas avec une clé de publication : Google Play Protect peut afficher un avertissement, tu peux continuer si tu fais confiance à ce dépôt. Pour vérifier le fichier, compare son empreinte SHA-256 avec celle indiquée dans la page de la release.
-- Une future version signée avec une autre clé demandera de **désinstaller puis réinstaller** l'app (exporte ton journal avant, ou synchronise-le avec ton compte).
+- Depuis la 60.0, l'APK est signé avec la **clé de publication** de TakoLogs. Google Play Protect peut quand même afficher un avertissement, car l'app ne vient pas du Play Store. Empreinte SHA-256 du certificat, à comparer avec `apksigner verify --print-certs` :<br>`0B:2C:6F:4F:73:CF:9E:1D:69:B9:62:3C:7C:03:30:64:89:D6:E6:9D:40:EB:22:7F:4C:8B:31:77:30:C9:21:40`
+- **Tu as la 50.0 ou une version plus ancienne ?** Elle est signée avec une autre clé : Android refuse la mise à jour directe. Il faut la **désinstaller, puis installer la 60.0**, une seule fois. Avant de désinstaller :
+  1. **Journal** : synchronise-le avec ton compte (Plus → Compte et synchronisation) ou exporte-le en JSON (Plus → Réglages → Données), puis reconnecte-toi ou importe le fichier dans la 60.0.
+  2. **Médicaments, sevrage et substances perso** : ils ne sont ni dans la synchro ni dans l'export. Note-les ou fais des captures d'écran, il faudra les saisir à nouveau.
 - L'app n'est pas sur le Play Store.
 
 </details>
@@ -160,7 +162,7 @@ Tu peux aussi ouvrir le dossier dans **Android Studio** et lancer l'app avec ▶
 | Version | 60.0 (code 6000) |
 | SDK | min 26 · cible 35 · compilation 37.1 |
 | Interface | Jetpack Compose, Material 3, police Josefin Sans |
-| Signature release | clé de debug, en attendant une clé de publication |
+| Signature release | clé de publication, hors du dépôt |
 
 <details>
 <summary>Publier avec ta propre clé</summary>
@@ -169,7 +171,18 @@ Tu peux aussi ouvrir le dossier dans **Android Studio** et lancer l'app avec ▶
 keytool -genkeypair -v -keystore takologs.jks -alias takologs -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-Garde ce fichier **hors du dépôt**, puis remplace `signingConfig` dans `app/build.gradle.kts`. Ne perds jamais cette clé : les mises à jour en dépendent.
+Crée ensuite `keystore.properties` à côté (les deux fichiers sont ignorés par Git) :
+
+```properties
+storeFile=takologs.jks
+storePassword=…
+keyAlias=takologs
+keyPassword=…
+```
+
+Mets-les à la racine du projet, ou donne leur emplacement : `./gradlew assembleRelease -PtakologsKeystore=/chemin/keystore.properties`. Sans eux, l'APK est signé avec la clé de debug : pratique pour essayer, à ne jamais publier.
+
+Garde deux copies de ces fichiers **hors du dépôt**. Ne perds jamais cette clé : sans elle, plus aucune mise à jour ne s'installe par-dessus l'app.
 
 </details>
 
@@ -235,7 +248,7 @@ TakoLogs est un outil de **réduction des risques**, pas un conseil médical. Le
 
 **TakoLogs for Android** is the native app (Kotlin, Jetpack Compose) of the TakoLogs harm-reduction journal: log what you take, get a per-substance curve, interaction warnings during a session, medication reminders and an encyclopedia of 1,300+ entries. It works without an account, keeps your journal on the phone, and syncs with the iPhone app and the website when you sign in. Light and dark themes, French and English, no ads.
 
-⬇ **[Download the APK](https://github.com/cocotsubo/takologs-android/releases/latest/download/TakoLogs-60.0.apk)** (Android 8.0+, signed with the debug key: allow installs from your browser or file manager), or build it with `./gradlew assembleDebug`.
+⬇ **[Download the APK](https://github.com/cocotsubo/takologs-android/releases/latest/download/TakoLogs-60.0.apk)** (Android 8.0+: allow installs from your browser or file manager. Coming from 50.0 or older? The signing key changed: sync or export your journal, write down your medications, goals and custom substances, uninstall, then install 60.0), or build it with `./gradlew assembleDebug`.
 
 *TakoLogs is a harm-reduction tool, not medical advice. In an emergency, call your local emergency number.*
 
