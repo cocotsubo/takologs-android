@@ -230,8 +230,9 @@ fun EditIngestionDialog(ing: Ingestion, onDismiss: () -> Unit, onDelete: () -> U
                 ChipFlow { listOf("Orale", "Insufflée", "Fumée", "Sublinguale", "Inhalée", route).distinct().forEach { r -> TakoChip(Route.label(r), route == r) { route = r } } }
                 IntakeTimeFields(time, { time = it }, end, { end = it }, showNow = false)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Note") })
-                TextButton(onClick = { confirm = true }) { Text(if (confirm) tl("Toucher encore pour supprimer", "Tap again to delete") else tl("Supprimer la prise", "Delete dose"), color = Color(0xFFC94A40)) }
-                if (confirm) TextButton(onClick = onDelete) { Text(tl("Confirmer la suppression", "Confirm delete"), color = Color(0xFFC94A40)) }
+                TextButton(onClick = { if (confirm) onDelete() else confirm = true }) {
+                    Text(if (confirm) tl("Toucher encore pour supprimer", "Tap again to delete") else tl("Supprimer la prise", "Delete dose"), color = Color(0xFFC94A40))
+                }
             }
         },
         confirmButton = {

@@ -148,14 +148,32 @@ object AppIcons {
 
     /** L'icône du thème complet si elle est demandée, sinon celle choisie dans les réglages. */
     fun wanted(s: Settings): String = if (s.themeIcon && s.fantasy.isNotEmpty()) s.fantasy else s.appIcon.takeIf { it in all } ?: ""
-    fun sync(ctx: Context) = apply(ctx, wanted(TakoApp.instance.prefs.settings.value))
+
+    private fun set(ctx: Context, id: String, on: Boolean) = ctx.packageManager.setComponentEnabledSetting(
+        component(ctx, id), if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP,
+    )
+    private fun isOn(ctx: Context, id: String) = when (ctx.packageManager.getComponentEnabledSetting(component(ctx, id))) {
+        PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> id.isEmpty()
+        else -> false
+    }
+
+    /**
+     * Met l'icône du lanceur en accord avec les réglages. Android ferme l'app quand une de ses entrées change, malgré
+     * `DONT_KILL_APP` : on ne le fait donc que lorsque l'app passe en arrière-plan (`TakoActivity.onStop`).
+     */
+    fun sync(ctx: Context) {
+        val id = wanted(TakoApp.instance.prefs.settings.value)
+        if (all.any { isOn(ctx, it) != (it == id) }) apply(ctx, id)
+    }
 
     fun apply(ctx: Context, id: String) {
-        val pm = ctx.packageManager
         // L'icône voulue d'abord : l'app garde toujours au moins une entrée dans le lanceur.
-        for (i in all.sortedByDescending { it == id }) pm.setComponentEnabledSetting(
-            component(ctx, i), if (i == id) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP,
-        )
+        for (i in all.sortedByDescending { it == id }) set(ctx, i, i == id)
+        refreshShortcuts()
+    }
+
+    private fun refreshShortcuts() {
         // Les raccourcis vers les contacts dépendent de l'entrée active.
         TakoApp.instance.run { appScope.launch { ContactShortcuts.refresh(this@run) } }
     }
@@ -166,6 +184,7 @@ object AppIcons {
 fun AppIconPicker(selected: String, onPick: (String) -> Unit) {
     val p = LocalPalette.current
     Text(tl("Icône de l’app", "App icon"), style = MaterialTheme.typography.titleSmall, color = p.foreground)
+    Text(tl("Elle change quand tu quittes l’app.", "It changes when you leave the app."), style = MaterialTheme.typography.bodySmall, color = p.secondary)
     ScrollRow(10) {
         for ((id, label, res) in listOf(
             Triple("", tl("Classique", "Classic"), R.drawable.ic_launcher_fg),

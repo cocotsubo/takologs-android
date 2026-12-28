@@ -200,8 +200,8 @@ private fun Control(i: Int, open: (String) -> Unit) {
         5 -> link(tl("Découvrir le Salon", "Discover the Salon"), "salon")
         6 -> link(tl("Mes contacts", "My contacts"), "contacts")
         7 -> {
-            FantasyThemePicker(s.fantasy) { t -> app.prefs.update { it.copy(fantasy = t?.id ?: "") }; if (s.themeIcon) AppIcons.sync(ctx) }
-            ChipFlow { themePresets.forEach { t -> TakoChip("${t.emoji} ${t.name}", s.fantasy.isEmpty() && s.hue == t.hue) { app.prefs.update { it.copy(fantasy = "", hue = t.hue) }; if (s.themeIcon) AppIcons.sync(ctx) } } }
+            FantasyThemePicker(s.fantasy) { t -> app.prefs.update { it.copy(fantasy = t?.id ?: "") } }
+            ChipFlow { themePresets.forEach { t -> TakoChip("${t.emoji} ${t.name}", s.fantasy.isEmpty() && s.hue == t.hue) { app.prefs.update { it.copy(fantasy = "", hue = t.hue) } } } }
         }
         8 -> link(tl("Ajouter une prise", "Add a dose"), "add?exp=&slug=")
         9 -> { link(tl("Ouvrir l’encyclopédie", "Open the encyclopedia"), "substances"); link(tl("Lire le blog", "Read the blog"), "blog") }

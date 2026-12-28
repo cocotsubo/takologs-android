@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.takohelp.takologs.notify.ChatAlerts
 import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.notify.Reminders
+import com.takohelp.takologs.ui.screens.AppIcons
 import com.takohelp.takologs.ui.TakoRoot
 
 class TakoActivity : ComponentActivity() {
@@ -50,7 +51,25 @@ class TakoActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        (application as TakoApp).run { syncPendingChanges(); calls.stopRinging(); ChatAlerts.stop(this) }
+        (application as TakoApp).run {
+            syncPendingChanges(); calls.stopRinging(); ChatAlerts.stop(this)
+            // Changer d'icône ferme l'app : jamais pendant un appel, un choix de photo ou un partage.
+            if (!isChangingConfigurations && !elsewhere && calls.state.value.call == null) AppIcons.sync(this)
+        }
+    }
+
+    /** Vrai quand l'app a elle-même ouvert un autre écran (photo, fichier, partage…) et attend son retour. */
+    private var elsewhere = false
+
+    override fun onResume() {
+        super.onResume()
+        elsewhere = false
+    }
+
+    @Deprecated("Point de passage de tous les écrans ouverts par l'app")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        elsewhere = true
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
     }
 
     fun askNotificationPermission() {

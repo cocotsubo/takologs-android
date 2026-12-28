@@ -62,8 +62,14 @@ class Theme60Test : DemoTest() {
     @Test fun freeIconIsPickedInSettings() = launch { sc ->
         open(sc, "settings"); tap("Carte noire", scroll = true)
         assertEquals("cartenoire", app.prefs.settings.value.appIcon)
-        assertEquals("com.takohelp.takologs.IconCartenoire", AppIcons.current(app).className)
         shot("60-icone-libre")
+        // Android ferme l'app quand son icône change : rien ne bouge tant qu'on est dedans, ni pendant un choix de photo.
+        fun icon() = AppIcons.current(app).className.substringAfterLast('.')
+        assertEquals("MainActivity", icon())
+        sc.onActivity { it.startActivity(Intent(Intent.ACTION_SEND)) }
+        sc.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); assertEquals("MainActivity", icon())
+        sc.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        sc.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); assertEquals("IconCartenoire", icon())
         app.prefs.update { it.copy(fantasy = "leopard", themeIcon = true) }; AppIcons.sync(app)
         assertEquals("com.takohelp.takologs.IconLeopard", AppIcons.current(app).className)
         app.prefs.update { it.copy(fantasy = "") }; AppIcons.sync(app)
