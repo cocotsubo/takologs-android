@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_bg">#B88F61</color>
-    <color name="splash_bg">#F3E6D3</color>
-    <color name="widget_background">#F7F1E6</color>
-    <color name="widget_text">#3B2F22</color>
+    <!-- Noir et beige : la tenue de l'app depuis la 60.2. -->
+    <color name="splash_bg">#0C0B0A</color>
+    <color name="widget_background">#1F1D1B</color>
+    <color name="widget_text">#EFEAE2</color>
+    <color name="icon_camel_bg">#B88F61</color>
 </resources>

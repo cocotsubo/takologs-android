@@ -39,6 +39,7 @@ object AppIcons {
     /** Les icônes de l'app iPhone, dans le même ordre, puis les six découpées. L'identifiant vide est l'icône d'origine. */
     val all: List<AppIcon> = listOf(
         AppIcon("", "TakoLogs", "TakoLogs", R.drawable.app_icon_main),
+        AppIcon("camel", "Camel", "Camel", R.drawable.app_icon_camel),
         AppIcon("sand", "Sable", "Sand", R.drawable.app_icon_sand),
         AppIcon("night", "Nuit", "Night", R.drawable.app_icon_night),
         AppIcon("mono", "Papier", "Paper", R.drawable.app_icon_mono),

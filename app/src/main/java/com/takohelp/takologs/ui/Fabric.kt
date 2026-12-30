@@ -243,5 +243,29 @@ private fun DrawScope.fabricShadow(f: Fabric, r: Float, kind: GlassKind, p: Pale
     }
 }
 
+/**
+ * Fond d'une feuille, d'une fenêtre ou d'un menu : la matière du thème, un peu plus sourde que sur les cartes posées dessus.
+ * La couture suit le bord ; celle d'une feuille reste ouverte en bas (`open`).
+ */
+internal fun Modifier.fabricGround(p: Palette, radius: Dp, open: Boolean = false, seam: Boolean = true): Modifier {
+    val f = p.fabric?.takeIf { it.texture != null } ?: return this
+    return drawWithCache {
+        val r = radius.toPx()
+        val far = if (open) size.height + 60.dp.toPx() else size.height
+        val fill = Brush.verticalGradient(listOf(lerp(f.top, p.background, 0.25f), lerp(f.bottom, p.background, 0.35f)))
+        val weave = f.texture!!.brush(density)
+        val filter = f.ink?.let { ColorFilter.tint(it, BlendMode.SrcIn) }
+        val i = 6.dp.toPx()
+        val line = Stroke(1.1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
+        val rim = Brush.verticalGradient(0f to Color.White.copy(alpha = (if (p.isDark) 0.22f else 0.8f) * f.bevel), 1f to Color.Transparent, endY = r * 1.5f)
+        onDrawBehind {
+            drawRect(fill)
+            drawRect(weave, alpha = 0.8f * f.grain, colorFilter = filter)
+            drawRoundRect(rim, Offset(density / 2, density / 2), Size(size.width - density, far - density), CornerRadius(r), style = Stroke(density))
+            if (seam && f.stitch != null) drawRoundRect(f.stitch.copy(alpha = f.stitch.alpha * 0.8f), Offset(i, i), Size(size.width - 2 * i, far - 2 * i), CornerRadius(max(0f, r - i)), line)
+        }
+    }
+}
+
 /** Marge qui garde le contenu d'une carte loin de sa couture. */
 internal fun Modifier.seamPadding(f: Fabric): Modifier = if (f.stitch != null) padding(5.dp) else this

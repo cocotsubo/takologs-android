@@ -38,7 +38,7 @@ abstract class DemoTest {
         Locale.setDefault(Locale.FRANCE)
         L10n.isFrench = true
         app = ApplicationProvider.getApplicationContext()
-        app.prefs.update { it.copy(onboarded = true, tour = 60, name = "Alex", reduceMotion = true) }
+        app.prefs.update { it.copy(onboarded = true, tour = com.takohelp.takologs.ui.screens.TOUR_VERSION, name = "Alex", reduceMotion = true) }
         app.ensureCatalog()
         val now = System.currentTimeMillis()
         val id = app.journal.add(Ingestion(substanceName = "Alcool", slug = "alcohol", dose = 2.0, doseUnit = "verre", ingestionTime = now - 90 * 60_000L, endTime = now - 45 * 60_000L), null)

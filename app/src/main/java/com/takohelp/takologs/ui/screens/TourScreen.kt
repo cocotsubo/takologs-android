@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Texture
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Wallpaper
 import com.takohelp.takologs.ui.kit.Button
@@ -70,6 +71,7 @@ import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.ui.ChipFlow
 import com.takohelp.takologs.ui.LocalPalette
+import com.takohelp.takologs.ui.TakoCard
 import com.takohelp.takologs.ui.TakoChip
 import com.takohelp.takologs.ui.inkOn
 import com.takohelp.takologs.ui.themePresets
@@ -77,14 +79,20 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** Version de la présentation : l'augmenter la rejoue une fois après la mise à jour. */
-const val TOUR_VERSION = 60
+const val TOUR_VERSION = 62
 
 private class Stop(val icon: ImageVector, val title: String, val text: String)
 
 private fun stops() = listOf(
-    Stop(Icons.Default.AutoAwesome, tl("Bienvenue dans la 60.0", "Welcome to 60.0"), tl(
-        "TakoApp arrive sur Android : messages chiffrés, vocaux, sessions envoyées en un geste, appels, fonds d’écran et un Salon public. Suis la courbe : chaque arrêt est une nouveauté.",
-        "TakoApp comes to Android: encrypted messages, voice notes, sessions sent in one tap, calls, wallpapers and a public Salon. Follow the curve: every stop is something new.")),
+    Stop(Icons.Default.AutoAwesome, tl("Bienvenue dans la 60.2", "Welcome to 60.2"), tl(
+        "TakoLogs s’habille de cuir noir, de coutures beiges et de soie noire. Et TakoApp arrive sur Android : messages chiffrés, vocaux, appels et un Salon public. Suis la courbe : chaque arrêt est une nouveauté.",
+        "TakoLogs now wears black leather, beige stitching and black silk. And TakoApp comes to Android: encrypted messages, voice notes, calls and a public Salon. Follow the curve: every stop is something new.")),
+    Stop(Icons.Default.Texture, tl("Une matière par thème", "A material for every theme"), tl(
+        "Cuir, carbone, métal brossé, lin, velours, papier… Les cartes, les boutons, les barres et les bulles prennent la matière du thème à la place du verre. Tu préférais l’ancienne tenue ? Choisis Camel.",
+        "Leather, carbon, brushed metal, linen, velvet, paper… Cards, buttons, bars and bubbles take on the theme’s material instead of glass. Liked the old look better? Pick Camel.")),
+    Stop(Icons.Default.AutoAwesome, tl("TakoAI fait les choses pour toi", "TakoAI does things for you"), tl(
+        "« Ajoute 100 mg de caféine », « Rappelle-moi dans 30 min de boire de l’eau », « Mets l’app en violet » : TakoAI s’en occupe, et chaque action se défait d’un geste. Ton journal n’accompagne tes questions que si tu l’acceptes.",
+        "“Add 100 mg of caffeine”, “Remind me in 30 min to drink water”, “Make the app purple”: TakoAI handles it, and every action can be undone in one tap. Your journal only goes with your questions if you agree.")),
     Stop(Icons.Default.Mic, tl("Messages vocaux", "Voice messages"), tl(
         "Touche le micro dans une discussion : un vocal de deux minutes au plus, avec sa forme d’onde et la lecture en 1×, 1,5× ou 2×. Il est chiffré de bout en bout comme le reste.",
         "Tap the mic in a chat: a voice message up to two minutes, with its waveform and 1×, 1.5× or 2× playback. It’s end-to-end encrypted like everything else.")),
@@ -104,8 +112,8 @@ private fun stops() = listOf(
         "Tes contacts en un geste : un bloc sur l’accueil, l’appui long sur l’icône de l’app et un widget. Et la cloche d’une session partagée te prévient quand un autre membre ajoute une prise.",
         "Your contacts in one tap: a home block, the long-press on the app icon and a widget. And a shared session’s bell alerts you when another member adds a dose.")),
     Stop(Icons.Default.Palette, tl("Nouveaux thèmes", "New themes"), tl(
-        "Léopard, Encyclopédie, Archives, Futuriste (l’app devient transparente et épurée) et Rétro 1 bit. Chacun se débloque avec un trophée.",
-        "Leopard, Encyclopedia, Archives, Futuristic (the app turns transparent and minimal) and 1-bit Retro. Each one unlocks with a trophy.")),
+        "Android reprend les couleurs de ton fond d’écran. Léopard, Encyclopédie, Archives, Futuriste (l’app devient transparente et épurée) et Rétro 1 bit se débloquent chacun avec un trophée.",
+        "Android picks up your wallpaper’s colours. Leopard, Encyclopedia, Archives, Futuristic (the app turns transparent and minimal) and 1-bit Retro each unlock with a trophy.")),
     Stop(Icons.Default.History, tl("Logs plus rapides", "Faster logging"), tl(
         "Reprends la dernière prise ou une habituelle en un appui, note une prise sur un intervalle (21 h → 21 h 30), choisis ton café par marque, ta forme de cannabis, et retrouve plus de médicaments.",
         "Re-log the last dose or a usual one in a tap, log a dose over a time span (9 pm → 9:30 pm), pick your coffee by brand, your form of cannabis, and find more medications.")),
@@ -137,8 +145,11 @@ fun TourScreen(onClose: () -> Unit, onOpen: (String) -> Unit) {
         HorizontalPager(pager, Modifier.weight(1f)) { i ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(stops[i].title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge, color = p.foreground)
-                Text(stops[i].text, style = MaterialTheme.typography.bodyLarge, color = p.secondary)
-                Control(i, onOpen)
+                // Dans une carte : le texte reste net quel que soit le fond du thème.
+                TakoCard(spacing = 14.dp) {
+                    Text(stops[i].text, style = MaterialTheme.typography.bodyLarge, color = p.foreground.copy(alpha = 0.86f))
+                    Control(i, onOpen)
+                }
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 20.dp, top = 6.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -194,17 +205,19 @@ private fun Control(i: Int, open: (String) -> Unit) {
     val user by app.account.user.collectAsState()
     @Composable fun link(label: String, page: String) = FilledTonalButton({ open(page) }, Modifier.fillMaxWidth()) { Text(label) }
     when (i) {
-        1, 2 -> link(tl("Ouvrir TakoApp", "Open TakoApp"), "chat")
-        3 -> if (user == null) link(tl("Me connecter pour appeler", "Sign in to call"), "account") else link(tl("Mes contacts", "My contacts"), "contacts")
-        4 -> link(tl("Choisir un fond d’écran", "Choose a wallpaper"), "wallpaper?user=")
-        5 -> link(tl("Découvrir le Salon", "Discover the Salon"), "salon")
-        6 -> link(tl("Mes contacts", "My contacts"), "contacts")
-        7 -> {
+        1 -> link(tl("Mon TakoLogs", "My TakoLogs"), "customize")
+        2 -> link(tl("Ouvrir TakoAI", "Open TakoAI"), "takoai")
+        3, 4 -> link(tl("Ouvrir TakoApp", "Open TakoApp"), "chat")
+        5 -> if (user == null) link(tl("Me connecter pour appeler", "Sign in to call"), "account") else link(tl("Mes contacts", "My contacts"), "contacts")
+        6 -> link(tl("Choisir un fond d’écran", "Choose a wallpaper"), "wallpaper?user=")
+        7 -> link(tl("Découvrir le Salon", "Discover the Salon"), "salon")
+        8 -> link(tl("Mes contacts", "My contacts"), "contacts")
+        9 -> {
             ThemePicker(null)
         }
-        8 -> link(tl("Ajouter une prise", "Add a dose"), "add?exp=&slug=")
-        9 -> { link(tl("Ouvrir l’encyclopédie", "Open the encyclopedia"), "substances"); link(tl("Lire le blog", "Read the blog"), "blog") }
-        10 -> {
+        10 -> link(tl("Ajouter une prise", "Add a dose"), "add?exp=&slug=")
+        11 -> { link(tl("Ouvrir l’encyclopédie", "Open the encyclopedia"), "substances"); link(tl("Lire le blog", "Read the blog"), "blog") }
+        12 -> {
             var on by remember { mutableStateOf(Notifier.canPost(ctx)) }
             LifecycleResumeEffect(Unit) { on = Notifier.canPost(ctx); onPauseOrDispose { } }
             FilledTonalButton({ (ctx as? TakoActivity)?.askNotificationPermission() }, Modifier.fillMaxWidth(), enabled = !on) { Text(if (on) tl("Notifications activées", "Notifications on") else tl("Autoriser les notifications", "Allow notifications")) }

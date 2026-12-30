@@ -55,6 +55,20 @@
         </activity-alias>
 
         <activity-alias
+            android:name=".IconCamel"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_camel"
+            android:roundIcon="@mipmap/icon_camel">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
             android:name=".IconCarte"
             android:targetActivity=".TakoActivity"
             android:enabled="false"

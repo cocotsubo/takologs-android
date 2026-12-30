@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La courbe seule, pour les icônes à thème d'Android 13 et plus. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1652" android:viewportHeight="1652">
+    <group android:translateX="313.5" android:translateY="347.5">
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="84"
+            android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M182,657C240,652 282,566 332,462C384,356 420,300 474,300C546,302 592,372 642,452C702,548 762,626 843,648" />
+    </group>
+</vector>

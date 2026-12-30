@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.takohelp.takologs.ui.LocalOnGlass
 import com.takohelp.takologs.ui.LocalPalette
+import com.takohelp.takologs.ui.fabricGround
 
 /** Petite feuille qui monte du bas, à hauteur de son contenu, avec sa poignée. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,15 +42,19 @@ fun Sheet(onDismiss: () -> Unit, title: String? = null, spacing: Dp = 14.dp, scr
     ModalBottomSheet(
         onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
         containerColor = p.panel, contentColor = p.foreground, scrimColor = Color.Black.copy(alpha = 0.28f),
-        dragHandle = { Box(Modifier.padding(top = 7.dp, bottom = 10.dp).size(38.dp, 5.dp).background(p.foreground.copy(alpha = 0.22f), CircleShape)) },
+        dragHandle = null,
     ) {
         CompositionLocalProvider(LocalOnGlass provides true, LocalPage provides null, LocalPageInsets provides PaddingValues(), LocalContentColor provides p.foreground) {
+            // La poignée est dans le contenu : la matière du thème couvre ainsi toute la feuille.
+            Column(Modifier.fillMaxWidth().fabricGround(p, 34.dp, open = true)) {
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 13.dp, bottom = 12.dp).size(38.dp, 5.dp).background(p.foreground.copy(alpha = 0.22f), CircleShape))
             Column(
                 Modifier.fillMaxWidth().imePadding().then(if (scroll) Modifier.verticalScroll(rememberScrollState()).nestable() else Modifier).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
                 Arrangement.spacedBy(spacing),
             ) {
                 if (title != null) Text(title, Modifier.align(Alignment.CenterHorizontally).semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = p.foreground)
                 content()
+            }
             }
         }
     }

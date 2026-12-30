@@ -23,8 +23,8 @@ android {
         applicationId = "com.takohelp.takologs"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6000
-        versionName = "60.0"
+        versionCode = 6020
+        versionName = "60.2"
     }
 
     signingConfigs {

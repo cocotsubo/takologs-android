@@ -131,6 +131,7 @@ import com.takohelp.takologs.ui.Palette
 import com.takohelp.takologs.ui.Surface
 import com.takohelp.takologs.ui.cardSurface
 import com.takohelp.takologs.ui.controlSurface
+import com.takohelp.takologs.ui.fabricGround
 import com.takohelp.takologs.ui.pressScale
 
 // Commandes de l'app au style d'iOS 26. Elles portent les mêmes noms et paramètres que celles de Material :
@@ -448,6 +449,7 @@ internal fun Modifier.panel(radius: Dp): Modifier {
     val shape = RoundedCornerShape(radius)
     return shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f))
         .background(p.panel, shape)
+        .clip(shape).fabricGround(p, radius)
         .border(0.8.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = if (p.isDark) 0.34f else 0.95f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = if (p.isDark) 0.2f else 0.6f))), shape)
         .clip(shape)
 }

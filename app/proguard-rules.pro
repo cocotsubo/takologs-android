@@ -1,3 +1,7 @@
+# Le code est public : les noms restent lisibles dans les rapports de plantage. Seul le code inutile est retiré.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
+
 # org.json et les modèles sont lus/écrits à la main : rien à conserver par réflexion.
 -dontwarn org.jetbrains.annotations.**
 
