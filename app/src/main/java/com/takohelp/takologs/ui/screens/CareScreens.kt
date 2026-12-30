@@ -13,28 +13,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import com.takohelp.takologs.ui.kit.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import com.takohelp.takologs.ui.kit.pageScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
+import com.takohelp.takologs.ui.kit.AlertDialog
+import com.takohelp.takologs.ui.kit.Button
+import com.takohelp.takologs.ui.kit.ExtendedFloatingActionButton
+import com.takohelp.takologs.ui.kit.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.takohelp.takologs.ui.kit.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.takohelp.takologs.ui.kit.OutlinedTextField
+import com.takohelp.takologs.ui.kit.Slider
+import com.takohelp.takologs.ui.kit.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.takohelp.takologs.ui.kit.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -133,7 +134,7 @@ fun PharmacyEditScreen(nav: NavHostController, id: String?) {
     var confirmDelete by remember { mutableStateOf(false) }
     val history by app.pharmacy.history.collectAsState()
     TakoScreen(if (existing != null) item.name else tl("Nouveau médicament", "New medication"), { nav.popBackStack() }) { m ->
-        Column(m.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(m.fillMaxSize().imePadding().pageScroll().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TakoCard {
                 OutlinedTextField(item.name, { item = item.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text(tl("Nom", "Name")) }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -385,79 +386,5 @@ private fun HelpLines() {
             }
         }
         Text(tl("En cas d’urgence : 15 (SAMU) ou 112.", "Emergency: 15 (SAMU) or 112."), color = p.danger, style = MaterialTheme.typography.titleSmall)
-    }
-}
-
-// ---------------- Tolérance ----------------
-
-@Composable
-fun ToleranceScreen(nav: NavHostController) {
-    val app = TakoApp.instance
-    val p = LocalPalette.current
-    val db by app.journal.db.collectAsState()
-    TakoScreen(tl("Tolérance", "Tolerance"), { nav.popBackStack() }) { m ->
-        LazyColumn(m.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
-                RiskBanner(RiskKind.INFO, tl("Limites de ce suivi", "Limits of this tracker"),
-                    tl("Le retour à la normale est un repère général (souvent 1 à 2 semaines pour les psychédéliques), réglable par toi. Ce n’est jamais une mesure, ni une incitation à augmenter la dose : une tolérance en baisse rend une dose habituelle plus forte, surtout pour les opioïdes et dépresseurs.",
-                        "Return to baseline is a general guide (often 1–2 weeks for psychedelics) that you can adjust. It’s never a measurement, nor a reason to increase a dose: falling tolerance makes a usual dose stronger, especially for opioids and depressants."))
-            }
-            if (db.tolerance.isEmpty()) item { EmptyState("⏳", tl("Rien à suivre", "Nothing to track"), tl("La tolérance se remplit à partir de tes prises.", "Tolerance fills in from your doses.")) }
-            items(db.tolerance, key = { it.id }) { t ->
-                val last = ISO.dayDate(t.lastTakenDate) ?: 0
-                val days = ChronoUnit.DAYS.between(java.time.Instant.ofEpochMilli(last).atZone(ZoneId.systemDefault()).toLocalDate(), LocalDate.now()).toInt()
-                val frac = (days.toFloat() / t.resetDays.coerceAtLeast(1)).coerceIn(0f, 1f)
-                TakoCard {
-                    Text(t.substanceName, style = MaterialTheme.typography.titleMedium, color = p.foreground)
-                    KeyValue(tl("Dernière prise", "Last dose"), L10n.shortDate(last) + tl(" (il y a $days j)", " ($days d ago)"))
-                    androidx.compose.material3.LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth(), color = if (frac >= 1f) p.good else p.warn)
-                    Text(if (frac >= 1f) tl("Repère de retour à la normale atteint", "Baseline guide reached") else tl("Repère : ${t.resetDays} jours", "Guide: ${t.resetDays} days"),
-                        style = MaterialTheme.typography.labelSmall, color = p.secondary)
-                    NumberStepper(tl("Repère (jours)", "Guide (days)"), t.resetDays.toDouble(), 1.0, 1.0, 120.0) { app.journal.setResetDays(t.id, it.toInt()) }
-                }
-            }
-        }
-    }
-}
-
-// ---------------- Urgences et ressources ----------------
-
-@Composable
-fun ResourcesScreen(nav: NavHostController) {
-    LaunchedEffect(Unit) { TakoApp.instance.trophies.event(TrophyEvent.RESOURCES_READ) }
-    val p = LocalPalette.current
-    val ctx = LocalContext.current
-    val list = remember {
-        runCatching {
-            val a = JSONArray(ctx.assets.open("resources.json").bufferedReader().use { it.readText() })
-            (0 until a.length()).map { a.getJSONObject(it) }
-        }.getOrDefault(emptyList())
-    }
-    TakoScreen(tl("Urgences et ressources", "Emergency & resources"), { nav.popBackStack() }) { m ->
-        LazyColumn(m.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
-                TakoCard(tint = p.danger) {
-                    Text(tl("Urgence", "Emergency"), style = MaterialTheme.typography.titleLarge, color = p.danger)
-                    Text(tl("Douleur thoracique, difficulté à respirer, perte de conscience, convulsions, température très élevée : appelle sans attendre et dis ce qui a été pris.",
-                        "Chest pain, trouble breathing, loss of consciousness, seizures, very high temperature: call right away and say what was taken."), color = p.foreground)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:15"))) }, Modifier.weight(1f)) { Text("15 SAMU") }
-                        Button(onClick = { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))) }, Modifier.weight(1f)) { Text("112") }
-                    }
-                    Text(tl("Mettre la personne en position latérale de sécurité si elle respire mais ne répond pas. Ne pas la laisser seule.", "Put the person in the recovery position if breathing but unresponsive. Don’t leave them alone."),
-                        style = MaterialTheme.typography.bodySmall, color = p.foreground)
-                }
-            }
-            items(list) { o ->
-                TakoCard(onClick = o.optString("url").takeIf { it.isNotBlank() }?.let { u -> { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } }) {
-                    Text("${o.optString("logo")} ${o.optString("name")}", style = MaterialTheme.typography.titleMedium, color = p.foreground)
-                    Text(o.optString("tag"), style = MaterialTheme.typography.labelMedium, color = p.accent)
-                    Text(o.optString("blurb"), style = MaterialTheme.typography.bodySmall, color = p.secondary)
-                    o.optString("phone").takeIf { it.isNotBlank() }?.let { ph ->
-                        TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + ph.filter { it.isDigit() }))) }) { Text("📞 $ph") }
-                    }
-                }
-            }
-        }
     }
 }

@@ -8,7 +8,12 @@ import java.util.Locale
 
 /** Français par défaut, anglais si le téléphone n'est pas en français (comme l'app iOS). */
 object L10n {
+    /** Décimales affichées pour les doses (réglage de l'app). */
+    @Volatile var decimals = 2
     var isFrench: Boolean = Locale.getDefault().language == "fr"
+
+    /** Langue choisie dans les réglages : « fr », « en », ou vide pour celle du téléphone. */
+    fun choose(language: String) { isFrench = (language.ifEmpty { Locale.getDefault().language }) == "fr" }
     val locale: Locale get() = if (isFrench) Locale.FRENCH else Locale.ENGLISH
 
     private fun fmt(p: String) = DateTimeFormatter.ofPattern(p, locale).withZone(ZoneId.systemDefault())
@@ -25,7 +30,7 @@ fun tl(fr: String, en: String): String = if (L10n.isFrench) fr else en
 /** Nombre court : 2.5 → "2,5", 100.0 → "100". */
 fun fmtNumber(v: Double): String {
     val s = if (v == Math.floor(v) && kotlin.math.abs(v) < 1e12) v.toLong().toString()
-    else String.format(Locale.US, "%.2f", v).trimEnd('0').trimEnd('.')
+    else String.format(Locale.US, "%.${L10n.decimals.coerceIn(0, 3)}f", v).let { if ('.' in it) it.trimEnd('0').trimEnd('.') else it }
     return if (L10n.isFrench) s.replace('.', ',') else s
 }
 

@@ -213,9 +213,18 @@ data class ShulginPoint(val time: Long, val level: String) {
 }
 
 /** Un morceau attaché à une session (même forme que sur l'iPhone et le site). */
-data class SessionTrack(val id: String, val provider: String, val url: String, val title: String, val artist: String, val artwork: String?, val previewUrl: String?) {
+data class SessionTrack(
+    val id: String, val provider: String, val url: String, val title: String, val artist: String, val artwork: String?, val previewUrl: String?,
+    val appleId: String? = null, val file: String? = null,
+) {
+    /** Fichier audio importé dans ce téléphone. */
+    fun localFile(folder: java.io.File): java.io.File? = file?.let { java.io.File(folder, java.io.File(it).name) }
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("provider", provider).put("url", url).put("title", title).put("artist", artist).apply {
+        artwork?.let { put("artwork", it) }; previewUrl?.let { put("previewUrl", it) }; appleId?.let { put("appleId", it) }; file?.let { put("file", it) }
+    }
+
     val subtitle: String get() = when (provider) {
-        "file" -> artist.ifEmpty { tl("Fichier (sur l’iPhone)", "File (on the iPhone)") }
+        "file" -> artist.ifEmpty { tl("Fichier", "File") }
         "youtube" -> "YouTube"
         "spotify" -> "Spotify"
         else -> artist.ifEmpty { "Apple Music" }
@@ -225,6 +234,7 @@ data class SessionTrack(val id: String, val provider: String, val url: String, v
             id = o.idString() ?: newId(), provider = o.str("provider") ?: "apple", url = o.str("url") ?: "",
             title = o.str("title")?.takeIf { it.isNotBlank() } ?: tl("Musique", "Music"), artist = o.str("artist") ?: "",
             artwork = o.str("artwork")?.takeIf { it.isNotBlank() }, previewUrl = o.str("previewUrl")?.takeIf { it.isNotBlank() },
+            appleId = o.str("appleId") ?: o.optLong("trackId").takeIf { it > 0 }?.toString(), file = o.str("file")?.takeIf { it.isNotBlank() },
         )
     }
 }

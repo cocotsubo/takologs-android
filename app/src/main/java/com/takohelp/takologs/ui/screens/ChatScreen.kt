@@ -12,19 +12,19 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
+import com.takohelp.takologs.ui.kit.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import com.takohelp.takologs.ui.kit.Button
+import com.takohelp.takologs.ui.kit.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.takohelp.takologs.ui.kit.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
+import com.takohelp.takologs.ui.kit.OutlinedTextField
+import com.takohelp.takologs.ui.kit.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +58,8 @@ import kotlinx.coroutines.launch
 private data class PendingAction(val label: String, val run: () -> String)
 
 internal val aiHistory = mutableStateListOf<ChatTurn>()
+/** Question écrite ailleurs (accueil) : envoyée à l'ouverture de la discussion. */
+internal var aiDraft: String? = null
 private val actionLog = mutableStateListOf<String>()
 
 @Composable
@@ -147,6 +149,8 @@ fun ChatScreen(nav: NavHostController, outer: PaddingValues) {
             busy = false
         }
     }
+
+    LaunchedEffect(Unit) { aiDraft?.let { aiDraft = null; input = it; send() } }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = outer.calculateBottomPadding()).imePadding()) {
         LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

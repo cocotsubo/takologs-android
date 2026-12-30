@@ -18,6 +18,7 @@ import com.takohelp.takologs.TakoActivity
 import com.takohelp.takologs.R
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.CurveMath
+import com.takohelp.takologs.core.Disguise
 import com.takohelp.takologs.core.Ingestion
 import com.takohelp.takologs.core.L10n
 import com.takohelp.takologs.core.fmtNumber
@@ -34,6 +35,8 @@ object Notifier {
     const val CH_SESSION = "session"
     const val CH_MEDS = "meds"
     const val CH_SESSION_REMINDERS = "session_reminders"
+    const val CH_QUIET = "quiet"
+    const val CH_SAFETY = "safety"
     private const val ID_SESSION = 1
 
     fun createChannels(ctx: Context) {
@@ -43,7 +46,11 @@ object Notifier {
             setShowBadge(false)
         })
         nm.createNotificationChannel(NotificationChannel(CH_MEDS, tl("Rappels de médicaments", "Medication reminders"), NotificationManager.IMPORTANCE_HIGH))
-        nm.createNotificationChannel(NotificationChannel(CH_SESSION_REMINDERS, tl("Rappels pendant une session", "Session reminders"), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CH_SESSION_REMINDERS, tl("Phases, rappels et suivi", "Phases, reminders and follow-up"), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CH_QUIET, tl("Notes, musique et stories", "Notes, music and stories"), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CH_SAFETY, tl("Alertes de sécurité", "Safety alerts"), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = tl("Mélange dangereux, alerte labo, redose, trip-sitter et conduite.", "Dangerous mixes, lab alerts, redosing, trip-sitter and driving.")
+        })
     }
 
     fun canPost(ctx: Context): Boolean =
@@ -61,7 +68,7 @@ object Notifier {
     fun updateSession(ctx: Context) {
         val app = ctx.applicationContext as TakoApp
         val nm = NotificationManagerCompat.from(ctx)
-        val live = app.journal.liveSession()
+        val live = app.journal.liveSession().takeIf { app.journal.isReal }
         if (!app.prefs.settings.value.ongoingNotification || live == null || live.active.isEmpty() || !canPost(ctx)) {
             nm.cancel(ID_SESSION); return
         }
@@ -99,6 +106,21 @@ object Notifier {
         if (canPost(ctx)) runCatching { nm.notify(ID_SESSION, n) }
     }
 
+    /** Notification simple qui ouvre une page. Contenu remplacé par un texte neutre si l'utilisateur l'a demandé, ou si le leurre est affiché. */
+    fun simple(ctx: Context, id: Int, channel: String, title: String, body: String, link: String, more: NotificationCompat.Builder.() -> Unit = {}) {
+        val app = ctx.applicationContext as TakoApp
+        val hide = app.prefs.settings.value.hideNotifications || app.journal.disguise.value == Disguise.DECOY
+        val neutral = tl("Nouveau rappel.", "New reminder.")
+        val b = NotificationCompat.Builder(ctx, channel).setSmallIcon(R.drawable.ic_stat_tako)
+            .setContentTitle(if (hide) "TakoLogs" else title).setContentText(if (hide) neutral else body)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(NotificationCompat.Builder(ctx, channel).setSmallIcon(R.drawable.ic_stat_tako).setContentTitle("TakoLogs").setContentText(neutral).build())
+            .setAutoCancel(true).setContentIntent(deepLink(ctx, link, id))
+        if (!hide) b.setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        if (channel == CH_SAFETY) b.setPriority(NotificationCompat.PRIORITY_HIGH)
+        post(ctx, id, b.apply(more).build())
+    }
+
     fun doseText(i: Ingestion) = i.dose?.let { "${fmtNumber(it)} ${i.doseUnit}" } ?: tl("dose ?", "dose ?")
 
     @android.annotation.SuppressLint("MissingPermission") // vérifié par canPost()
@@ -110,10 +132,10 @@ object Notifier {
 object Reminders {
     const val ACTION_MED = "com.takohelp.takologs.MED"
     const val ACTION_MED_TAKEN = "com.takohelp.takologs.MED_TAKEN"
-    const val ACTION_SESSION_NOTE = "com.takohelp.takologs.SESSION_NOTE"
-    const val ACTION_SESSION_CHECKIN = "com.takohelp.takologs.SESSION_CHECKIN"
+    const val ACTION_MED_LATER = "com.takohelp.takologs.MED_LATER"
+    const val ACTION_PLAN = "com.takohelp.takologs.PLAN"
 
-    private fun pi(ctx: Context, action: String, req: Int, extra: String? = null): PendingIntent =
+    internal fun pi(ctx: Context, action: String, req: Int, extra: String? = null): PendingIntent =
         PendingIntent.getBroadcast(
             ctx, req, Intent(ctx, ReminderReceiver::class.java).setAction(action).apply { extra?.let { putExtra("id", it) } },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -128,27 +150,16 @@ object Reminders {
         for (item in app.pharmacy.items.value) {
             val p = pi(ctx, ACTION_MED, reqFor(item.id), item.id)
             am.cancel(p)
-            if (!item.active) continue
+            if (!item.active || !app.prefs.settings.value.alerts.pharmacyReminders) continue
             val at = app.pharmacy.nextDose(item) ?: continue
             // Alarme inexacte autorisée en veille : pas besoin de la permission « alarmes exactes ».
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
         }
     }
 
-    /** Rappels pendant une session : prendre une note / faire un point, toutes les N minutes après la dernière prise. */
-    fun scheduleSessionReminders(ctx: Context) {
-        val app = ctx.applicationContext as TakoApp
-        val am = ctx.getSystemService(AlarmManager::class.java)
-        val s = app.prefs.settings.value
-        val live = app.journal.liveSession()
-        val note = pi(ctx, ACTION_SESSION_NOTE, 501)
-        val check = pi(ctx, ACTION_SESSION_CHECKIN, 502)
-        am.cancel(note); am.cancel(check)
-        if (live == null || live.active.isEmpty()) return
-        val now = System.currentTimeMillis()
-        if (s.noteReminderMinutes > 0) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, now + s.noteReminderMinutes * 60_000L, note)
-        if (s.checkInReminderMinutes > 0) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, now + s.checkInReminderMinutes * 60_000L, check)
-    }
+    /** « Dans 15 min » : le même rappel, un peu plus tard. */
+    fun snooze(ctx: Context, id: String) = ctx.getSystemService(AlarmManager::class.java)
+        .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 15 * 60_000, pi(ctx, ACTION_MED, reqFor(id) + 500_000, id))
 }
 
 class ReminderReceiver : BroadcastReceiver() {
@@ -158,22 +169,14 @@ class ReminderReceiver : BroadcastReceiver() {
             Reminders.ACTION_MED -> {
                 val id = intent.getStringExtra("id") ?: return
                 val item = app.pharmacy.item(id) ?: return
-                val taken = PendingIntent.getBroadcast(
-                    ctx, 7000 + (id.hashCode() and 0xffff),
-                    Intent(ctx, ReminderReceiver::class.java).setAction(Reminders.ACTION_MED_TAKEN).putExtra("id", id),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                fun act(action: String, req: Int) = PendingIntent.getBroadcast(
+                    ctx, req + (id.hashCode() and 0xffff), Intent(ctx, ReminderReceiver::class.java).setAction(action).putExtra("id", id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
-                val n = NotificationCompat.Builder(ctx, Notifier.CH_MEDS)
-                    .setSmallIcon(R.drawable.ic_stat_tako)
-                    .setContentTitle("${item.emoji} ${item.name}")
-                    .setContentText(tl("C’est l’heure : ", "It’s time: ") + item.doseText)
-                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                    .setAutoCancel(true)
-                    .setContentIntent(Notifier.deepLink(ctx, "takologs://pharmacy", 20))
-                    .addAction(0, tl("Pris", "Taken"), taken)
-                    .build()
-                Notifier.post(ctx, 3000 + (id.hashCode() and 0xffff), n)
+                Notifier.simple(ctx, medId(id), Notifier.CH_MEDS, "${item.emoji} ${item.name}",
+                    tl("C’est l’heure : ${item.doseText}. Stock : ${fmtNumber(item.stock)}.", "Time for ${item.doseText}. Stock: ${fmtNumber(item.stock)}."), "takologs://pharmacy") {
+                    addAction(0, tl("✓ Pris", "✓ Taken"), act(Reminders.ACTION_MED_TAKEN, 7000))
+                    addAction(0, tl("Dans 15 min", "In 15 min"), act(Reminders.ACTION_MED_LATER, 80_000))
+                }
                 Reminders.schedulePharmacy(ctx)
             }
             Reminders.ACTION_MED_TAKEN -> {
@@ -186,43 +189,27 @@ class ReminderReceiver : BroadcastReceiver() {
                         app.journal.recentExperience()?.id,
                     )
                 }
-                NotificationManagerCompat.from(ctx).cancel(3000 + (id.hashCode() and 0xffff))
-                if (upd.isLow) {
-                    Notifier.post(
-                        ctx, 4000 + (id.hashCode() and 0xffff),
-                        NotificationCompat.Builder(ctx, Notifier.CH_MEDS).setSmallIcon(R.drawable.ic_stat_tako)
-                            .setContentTitle(tl("Stock bas : ", "Low stock: ") + upd.name)
-                            .setContentText(tl("Il reste ${fmtNumber(upd.stock)} ${upd.form}(s).", "${fmtNumber(upd.stock)} ${upd.form}(s) left."))
-                            .setAutoCancel(true).build(),
-                    )
-                }
+                NotificationManagerCompat.from(ctx).cancel(medId(id))
+                if (upd.isLow) Notifier.simple(ctx, 4000 + (id.hashCode() and 0xffff), Notifier.CH_MEDS, tl("Stock bas : ", "Low stock: ") + upd.name,
+                    tl("Il reste ${fmtNumber(upd.stock)} ${upd.form}(s). Pense à renouveler.", "${fmtNumber(upd.stock)} ${upd.form}(s) left. Time to refill."), "takologs://pharmacy")
             }
-            Reminders.ACTION_SESSION_NOTE, Reminders.ACTION_SESSION_CHECKIN -> {
-                if (app.journal.liveSession() == null) return
-                val isNote = intent.action == Reminders.ACTION_SESSION_NOTE
-                val n = NotificationCompat.Builder(ctx, Notifier.CH_SESSION_REMINDERS)
-                    .setSmallIcon(R.drawable.ic_stat_tako)
-                    .setContentTitle(if (isNote) tl("Un mot sur ta session ?", "A word about your session?") else tl("Faire un point", "Check in"))
-                    .setContentText(
-                        if (isNote) tl("Note ce que tu ressens, ça aide à comprendre ensuite.", "Note how you feel, it helps later.")
-                        else tl("Comment vont ton corps et ton moral ? Bois un peu d’eau.", "How are your body and mind? Have some water."),
-                    )
-                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                    .setAutoCancel(true)
-                    .setContentIntent(Notifier.deepLink(ctx, if (isNote) "takologs://note" else "takologs://checkin", if (isNote) 30 else 31))
-                    .build()
-                Notifier.post(ctx, if (isNote) 501 else 502, n)
-                Reminders.scheduleSessionReminders(ctx)
+            Reminders.ACTION_MED_LATER -> {
+                val id = intent.getStringExtra("id") ?: return
+                NotificationManagerCompat.from(ctx).cancel(medId(id))
+                Reminders.snooze(ctx, id)
             }
+            Reminders.ACTION_PLAN -> { Planner.deliver(app); Planner.arm(ctx) }
         }
     }
+
+    private fun medId(id: String) = 3000 + (id.hashCode() and 0xffff)
 }
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         Reminders.schedulePharmacy(ctx)
-        Reminders.scheduleSessionReminders(ctx)
+        Planner.arm(ctx)
         Notifier.updateSession(ctx)
         ChatAlerts.schedule(ctx.applicationContext as TakoApp)
     }

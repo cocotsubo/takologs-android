@@ -1,11 +1,16 @@
 package com.takohelp.takologs.ui
 
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -25,6 +30,9 @@ import java.util.Locale
 abstract class DemoTest {
     @get:Rule val compose = createEmptyComposeRule()
     protected lateinit var app: TakoApp
+
+    /** La lentille du verre, écrite pour le moteur de rendu des tests. */
+    @Before fun lens() { LiquidEffect.source = LENS.replace(Regex("content\\.eval\\("), "sample(content, ") }
 
     @Before fun demoJournal() {
         Locale.setDefault(Locale.FRANCE)
@@ -50,6 +58,19 @@ abstract class DemoTest {
         sc.onActivity { it.pendingLink.value = "takologs://$link" }
         compose.mainClock.advanceTimeBy(1500)
         compose.waitForIdle()
+    }
+    /** Ouvre directement une page de l'app. */
+    protected fun page(sc: ActivityScenario<TakoActivity>, route: String) {
+        sc.onActivity { it.pendingPage.value = route }
+        repeat(2) { compose.mainClock.advanceTimeBy(900); compose.waitForIdle() }
+    }
+    /** Fait défiler la page jusqu'à ce texte, puis le remonte au-dessus des barres flottantes. */
+    protected fun reach(text: String, lift: Float = 500f) {
+        compose.mainClock.autoAdvance = true
+        val list = compose.onAllNodes(hasScrollToNodeAction()).onFirst()
+        list.performScrollToNode(hasText(text, substring = true)); compose.waitForIdle()
+        if (lift > 0) { list.performTouchInput { swipeUp(centerY, centerY - lift, 400) }; compose.waitForIdle() }
+        compose.mainClock.autoAdvance = false
     }
     protected fun tap(text: String, scroll: Boolean = false) {
         val n = compose.onAllNodesWithText(text, substring = true).onFirst()

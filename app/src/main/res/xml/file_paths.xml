@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="exports" path="exports/" />
     <files-path name="takoapp" path="takoapp/" />
+    <files-path name="notemedia" path="NoteMedia/" />
 </paths>

@@ -144,7 +144,7 @@ class SharedStore(context: Context, private val api: SocialApi, private val jour
 
     /** Après une modification du journal : met à jour les sessions pour lesquelles l'utilisateur l'a demandé. */
     fun journalChanged(delayMs: Long = 2_000) {
-        if (!api.isSignedIn || _links.value.none { it.auto }) return
+        if (!api.isSignedIn || !journal.isReal || _links.value.none { it.auto }) return
         pushJob?.cancel()
         pushJob = scope.launch { delay(delayMs); pushLinks() }
     }
@@ -152,6 +152,8 @@ class SharedStore(context: Context, private val api: SocialApi, private val jour
     internal suspend fun pushLinks() {
         for (l in _links.value.filter { it.auto }) {
             val e = journal.experience(l.experienceId)
+            // Démonstration ou leurre à l'écran : la session n'est pas supprimée, elle est cachée.
+            if (!journal.isReal) return
             // Session supprimée du journal : ses prises sont aussi retirées du partage.
             if (e == null) { quiet { unshare(l.code) }; continue }
             if (digest(rows(e, l.includeDoses)) != l.digest) quiet { share(e, l.code, l.includeDoses, true) }

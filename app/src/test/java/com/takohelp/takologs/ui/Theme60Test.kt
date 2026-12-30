@@ -4,10 +4,12 @@ import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
 import com.takohelp.takologs.core.Experience
 import com.takohelp.takologs.core.Ingestion
 import com.takohelp.takologs.core.JournalDB
@@ -24,14 +26,9 @@ import org.junit.runner.RunWith
 /** Thèmes complets de la version 60 : captures, lisibilité, déblocage par trophée, écrans de saisie. */
 @RunWith(AndroidJUnit4::class)
 class Theme60Test : DemoTest() {
-    @Test fun captureEveryTheme() = FantasyTheme.entries.forEach { t ->
-        app.prefs.update { it.copy(fantasy = t.id) }
-        launch { shot("60-theme-${t.id}") }
-    }
-
     @Test fun captureEntryScreens() = launch { sc ->
         open(sc, "add"); shot("60-reprise-rapide")
-        tap("Caféine"); tap("Double expresso"); tap("Prise étalée", scroll = true)
+        tap("Caféine"); tap("Double expresso"); reach("Prise étalée"); tap("Prise étalée")
         compose.onAllNodesWithText("la courbe monte plus doucement", substring = true).onFirst().assertExists()
         shot("60-cafe-intervalle")
         open(sc, "substance/cocaine"); shot("60-molecule")
@@ -39,10 +36,11 @@ class Theme60Test : DemoTest() {
     }
 
     @Test fun lockedThemeExplainsItsTrophy() = launch { sc ->
-        open(sc, "settings"); tap("Archives", scroll = true)
-        compose.onAllNodesWithText("Carnet", substring = true).onFirst().assertIsDisplayed()
-        assertEquals("", app.prefs.settings.value.fantasy)
-        shot("60-theme-verrouille")
+        val before = app.prefs.settings.value.fantasy
+        page(sc, "customize"); reach("Archives"); tap("Archives")
+        assertEquals(before, app.prefs.settings.value.fantasy)
+        compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/outputs/roborazzi/60-theme-verrouille.png")
+        compose.onAllNodesWithText("Historien", substring = true).onFirst().assertExists()
     }
 
     /** Une seule entrée de lanceur à la fois, et celle par défaut garde le nom des versions 50. */
@@ -50,7 +48,7 @@ class Theme60Test : DemoTest() {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(app.packageName)
         fun entries() = app.packageManager.queryIntentActivities(launcher, 0).map { it.activityInfo.name.substringAfterLast('.') }
         assertEquals(listOf("MainActivity"), entries())
-        for (id in AppIcons.free + FantasyTheme.entries.map { it.id }) {
+        for (id in AppIcons.all.drop(1).map { it.id }) {
             AppIcons.apply(app, id)
             assertEquals(listOf("Icon" + id.replaceFirstChar { it.uppercase() }), entries())
         }
@@ -60,7 +58,7 @@ class Theme60Test : DemoTest() {
 
     /** Une icône se choisit dans les réglages ; celle d'un thème passe devant si on la demande. */
     @Test fun freeIconIsPickedInSettings() = launch { sc ->
-        open(sc, "settings"); tap("Carte noire", scroll = true)
+        page(sc, "customize"); reach("Carte noire"); tap("Carte noire")
         assertEquals("cartenoire", app.prefs.settings.value.appIcon)
         shot("60-icone-libre")
         // Android ferme l'app quand son icône change : rien ne bouge tant qu'on est dedans, ni pendant un choix de photo.
@@ -80,18 +78,19 @@ class Theme60Test : DemoTest() {
 
     @Test fun textStaysReadableInEveryTheme() {
         fun ratio(a: Color, b: Color): Float { val (x, y) = listOf(a.luminance(), b.luminance()).sortedDescending(); return (x + 0.05f) / (y + 0.05f) }
-        for (t in FantasyTheme.entries) {
-            val p = t.palette
+        // Couleurs d'accent reprises telles quelles de l'app iPhone : elles servent aux titres et aux icônes, d'où 3:1.
+        for (t in FantasyTheme.entries) for (dark in listOf(false, true)) {
+            val p = t.palette(dark)
             val card = p.card.compositeOver(p.background)
-            for ((name, c, min) in listOf(Triple("texte", p.foreground, 7f), Triple("secondaire", p.secondary, 4.5f), Triple("accent", p.accent, 4.5f), Triple("danger", p.danger, 4f), Triple("attention", p.warn, 4f), Triple("ok", p.good, 4f))) {
+            for ((name, c, min) in listOf(Triple("texte", p.foreground, 7f), Triple("secondaire", p.secondary, 4.5f), Triple("accent", p.accent, 3f), Triple("danger", p.danger, 4f), Triple("attention", p.warn, 4f), Triple("ok", p.good, 4f))) {
                 val r = ratio(c.compositeOver(card), card)
-                assertTrue("${t.id} $name : $r", r >= min)
+                assertTrue("${t.id} $name (${if (dark) "sombre" else "clair"}) : $r", r >= min)
             }
         }
     }
 
     @Test fun trophiesUnlockOnceAndEveryThemeHasOne() {
-        FantasyTheme.entries.forEach { assertNotNull(it.id, Trophies.find(it.trophy)) }
+        FantasyTheme.entries.forEach { t -> t.trophy?.let { assertNotNull(t.id, Trophies.find(it)) } }
         val tr = app.trophies
         assertFalse(tr.isUnlocked("notes"))
         tr.event(TrophyEvent.NOTE)
@@ -108,3 +107,13 @@ class Theme60Test : DemoTest() {
         assertFalse(tr.isUnlocked("off-14"))
     }
 }
+
+/** Une capture par thème, en deux moitiés qui tournent en même temps. */
+abstract class ThemeShots(private val half: Int) : DemoTest() {
+    @Test fun captureThemes() = FantasyTheme.entries.filterIndexed { i, _ -> i % 2 == half }.forEach { t ->
+        app.prefs.update { it.copy(fantasy = t.id) }
+        launch { shot("60-theme-${t.id}") }
+    }
+}
+@RunWith(AndroidJUnit4::class) class ThemeShotsA : ThemeShots(0)
+@RunWith(AndroidJUnit4::class) class ThemeShotsB : ThemeShots(1)

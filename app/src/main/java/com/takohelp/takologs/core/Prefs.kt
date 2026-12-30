@@ -6,6 +6,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Réglages et préférences par substance (mêmes clés que l'app iOS quand c'est possible). */
@@ -15,14 +16,14 @@ data class Settings(
     /** Teinte 0…360 ; -1 = mono. */
     val hue: Float = 36f,
     /** Thème complet (« retro », « leopard »…) ; vide = teinte simple. */
-    val fantasy: String = "",
+    val fantasy: String = "camel",
     /** Icône de l'app assortie au thème complet. */
     val themeIcon: Boolean = false,
     /** Icône choisie hors thème : vide = classique, sinon un nom de `AppIcons.free`. */
     val appIcon: String = "",
     /** Notifications sans nom ni texte (messages, sessions suivies). */
     val hideNotifications: Boolean = false,
-    /** "system", "light", "dark" */
+    /** "system", "auto" (sombre de 19 h à 7 h), "light", "dark" */
     val appearance: String = "system",
     val sessionGapHours: Double = 12.0,
     /** Courbe à la couleur de chaque substance (sinon couleur du thème). */
@@ -30,8 +31,6 @@ data class Settings(
     /** TakoAI : l'utilisateur a autorisé l'envoi d'un résumé de son journal au serveur IA. */
     val aiJournalConsent: Boolean = false,
     val ongoingNotification: Boolean = true,
-    val noteReminderMinutes: Int = 0,
-    val checkInReminderMinutes: Int = 0,
     val serverUrl: String = "",
     val lastSync: Long = 0,
     val reduceMotion: Boolean = false,
@@ -40,6 +39,20 @@ data class Settings(
     val autoSync: Boolean = true,
     /** Dernière présentation de version vue. */
     val tour: Int = 0,
+    /** Effet verre : "auto" (selon le téléphone), "on" = mode compatibilité (sans flou), "off" = verre complet. */
+    val glass: String = "auto",
+    val particles: Boolean = true,
+    val molecules: Boolean = true,
+    /** Ordre des blocs de l'accueil (vide = celui d'origine). */
+    val homeOrder: List<String> = emptyList(),
+    /** Session en cours suspendue en haut de l'accueil. */
+    val pinLive: Boolean = true,
+    /** « fr », « en » ou vide : celle du téléphone. */
+    val language: String = "",
+    val more: Advanced = Advanced(),
+    val look: Look = Look(),
+    val alerts: Alerts = Alerts(),
+    val lock: LockPrefs = LockPrefs(),
 )
 
 class Prefs(context: Context) {
@@ -71,7 +84,7 @@ class Prefs(context: Context) {
         name = sp.getString("name", "") ?: "",
         onboarded = sp.getBoolean("onboarded", false),
         hue = sp.getFloat("hue", 36f),
-        fantasy = sp.getString("fantasy", "") ?: "",
+        fantasy = startingTheme(),
         themeIcon = sp.getBoolean("themeIcon", false),
         appIcon = sp.getString("appIcon", "") ?: "",
         hideNotifications = sp.getBoolean("hideNotifications", false),
@@ -80,29 +93,62 @@ class Prefs(context: Context) {
         curveSubstanceColors = sp.getBoolean("curveSubstanceColors", true),
         aiJournalConsent = sp.getBoolean("aiJournalConsent", false),
         ongoingNotification = sp.getBoolean("ongoingNotification", true),
-        noteReminderMinutes = sp.getInt("noteReminderMinutes", 0),
-        checkInReminderMinutes = sp.getInt("checkInReminderMinutes", 0),
         serverUrl = sp.getString("serverUrl", "") ?: "",
         lastSync = sp.getLong("lastSync", 0),
         reduceMotion = sp.getBoolean("reduceMotion", false),
         homeHidden = sp.getStringSet("homeHidden", emptySet())!!.toSet(),
         autoSync = sp.getBoolean("autoSync", true),
         tour = sp.getInt("tour", 0),
-    )
+        glass = sp.getString("glass", "auto") ?: "auto",
+        particles = sp.getBoolean("particles", true),
+        molecules = sp.getBoolean("molecules", true),
+        homeOrder = sp.getString("homeOrder", "").orEmpty().split(',').filter { it.isNotEmpty() },
+        pinLive = sp.getBoolean("pinLive", true),
+        more = runCatching { Advanced.from(JSONObject(sp.getString("advanced", "{}")!!)) }.getOrDefault(Advanced()),
+        look = runCatching { Look.from(JSONObject(sp.getString("look", "{}")!!)) }.getOrDefault(Look()),
+        language = sp.getString("language", "") ?: "",
+        // Les anciens rappels de note (« toutes les N minutes ») deviennent ceux de la page Notifications.
+        alerts = runCatching { Alerts.from(JSONObject(sp.getString("alerts", null) ?: "")) }.getOrElse {
+            sp.getInt("noteReminderMinutes", 0).let { n -> if (n > 0) Alerts(phases = true, notesEvery = n, chosen = NotifyKind.entries.associate { it.id to (it == NotifyKind.NOTES) }) else Alerts() }
+        },
+        lock = runCatching { LockPrefs.from(JSONObject(sp.getString("lock", "{}")!!)) }.getOrDefault(LockPrefs()),
+    ).also { L10n.decimals = it.more.maxDecimals; if (it.language.isNotEmpty()) L10n.choose(it.language) }
+
+    /**
+     * Camel est le thème de l'app iPhone. Une installation existante restée sur la teinte d'origine y passe une seule fois ;
+     * un thème ou une teinte choisis à la main ne bougent pas.
+     */
+    private fun startingTheme(): String {
+        val saved = sp.getString("fantasy", null)
+        if (sp.getBoolean("defaultCamel", false)) return saved ?: "camel"
+        val theme = if (saved.isNullOrEmpty() && sp.getFloat("hue", 36f) == 36f) "camel" else saved.orEmpty()
+        sp.edit().putBoolean("defaultCamel", true).putString("fantasy", theme).apply()
+        return theme
+    }
+
+    fun updateMore(f: (Advanced) -> Advanced) = update { it.copy(more = f(it.more)) }
+    fun updateLook(f: (Look) -> Look) = update { it.copy(look = f(it.look)) }
+    fun updateAlerts(f: (Alerts) -> Alerts) = update { it.copy(alerts = f(it.alerts)) }
+    fun updateLock(f: (LockPrefs) -> LockPrefs) = update { it.copy(lock = f(it.lock)) }
 
     fun update(f: (Settings) -> Settings) {
         val s = f(_settings.value)
+        L10n.decimals = s.more.maxDecimals
+        if (s.language != _settings.value.language) L10n.choose(s.language)
         _settings.value = s
         sp.edit()
             .putString("name", s.name).putBoolean("onboarded", s.onboarded).putFloat("hue", s.hue)
             .putString("fantasy", s.fantasy).putBoolean("themeIcon", s.themeIcon).putString("appIcon", s.appIcon).putBoolean("hideNotifications", s.hideNotifications)
             .putString("appearance", s.appearance).putFloat("sessionGapHours", s.sessionGapHours.toFloat())
             .putBoolean("curveSubstanceColors", s.curveSubstanceColors).putBoolean("aiJournalConsent", s.aiJournalConsent)
-            .putBoolean("ongoingNotification", s.ongoingNotification).putInt("noteReminderMinutes", s.noteReminderMinutes)
-            .putInt("checkInReminderMinutes", s.checkInReminderMinutes).putString("serverUrl", s.serverUrl)
+            .putBoolean("ongoingNotification", s.ongoingNotification)
+            .putString("serverUrl", s.serverUrl)
             .putLong("lastSync", s.lastSync).putBoolean("reduceMotion", s.reduceMotion)
             .putStringSet("homeHidden", s.homeHidden).putBoolean("autoSync", s.autoSync)
-            .putInt("tour", s.tour)
+            .putInt("tour", s.tour).putString("glass", s.glass).putBoolean("particles", s.particles).putBoolean("molecules", s.molecules)
+            .putString("homeOrder", s.homeOrder.joinToString(",")).putBoolean("pinLive", s.pinLive).putString("advanced", s.more.toJson().toString())
+            .putString("look", s.look.toJson().toString()).putString("language", s.language)
+            .putString("alerts", s.alerts.toJson().toString()).putString("lock", s.lock.toJson().toString())
             .apply()
     }
 
@@ -129,6 +175,35 @@ class Prefs(context: Context) {
         val s = _favorites.value.toMutableSet().apply { if (!add(slug)) remove(slug) }
         _favorites.value = s; sp.edit().putStringSet("takologs-favorites", s).apply()
     }
+
+    private val _quickButtons = MutableStateFlow(runCatching { JSONArray(sp.getString("quickButtons", "[]")).mapObjects { QuickButton.from(it) } }.getOrDefault(emptyList()))
+    /** Actions rapides créées par l'utilisateur pour l'accueil. */
+    val quickButtons: StateFlow<List<QuickButton>> = _quickButtons
+
+    /** Stories TakoDay déjà vues (« week@20816 » : période et jour). */
+    private val _storiesSeen = MutableStateFlow(sp.getStringSet("storiesSeen", emptySet())!!.toSet())
+    val storiesSeen: StateFlow<Set<String>> = _storiesSeen
+    fun markStorySeen(stamp: String) {
+        val day = stamp.substringAfter('@')
+        _storiesSeen.value = _storiesSeen.value.filter { it.endsWith("@$day") }.toSet() + stamp
+        sp.edit().putStringSet("storiesSeen", _storiesSeen.value).apply()
+    }
+
+    private fun saveQuickButtons(l: List<QuickButton>) {
+        _quickButtons.value = l
+        sp.edit().putString("quickButtons", JSONArray().also { a -> l.forEach { a.put(it.toJson()) } }.toString()).apply()
+    }
+    fun saveQuickButton(b: QuickButton) = _quickButtons.value.let { l -> saveQuickButtons(if (l.any { it.id == b.id }) l.map { if (it.id == b.id) b else it } else l + b) }
+    fun removeQuickButton(id: String) = saveQuickButtons(_quickButtons.value.filterNot { it.id == id })
+
+    private val _profile = MutableStateFlow(runCatching { UserProfile.from(JSONObject(sp.getString("profile", "{}")!!)) }.getOrDefault(UserProfile()))
+    val profile: StateFlow<UserProfile> = _profile
+    fun updateProfile(f: (UserProfile) -> UserProfile) { _profile.value = f(_profile.value); sp.edit().putString("profile", _profile.value.toJson().toString()).apply() }
+
+    private val _dismissedBanner = MutableStateFlow(sp.getString("dismissedBanner", "") ?: "")
+    /** Dernière annonce de l'accueil fermée à la main. */
+    val dismissedBanner: StateFlow<String> = _dismissedBanner
+    fun dismissBanner(text: String) { _dismissedBanner.value = text; sp.edit().putString("dismissedBanner", text).apply() }
 
     fun lastDose(name: String): Triple<Double, String, String>? = runCatching {
         val o = JSONObject(sp.getString("takologs-last-doses", "{}")!!).optJSONObject(name.lowercase()) ?: return null
@@ -164,6 +239,21 @@ class Prefs(context: Context) {
     var token: String?
         get() = secure.getString("token", null)
         set(v) { secure.edit().apply { if (v == null) remove("token") else putString("token", v) }.apply() }
+    /** Empreintes des codes de verrouillage, chiffrées comme le jeton. */
+    fun secret(key: String): String? = secure.getString(key, null)
+    fun setSecret(key: String, v: String?) { secure.edit().apply { if (v == null) remove(key) else putString(key, v) }.commit() }
+    /** L'autorisation d'afficher des notifications a déjà été demandée. */
+    var askedNotifications: Boolean
+        get() = sp.getBoolean("askedNotifications", false)
+        set(v) { sp.edit().putBoolean("askedNotifications", v).apply() }
+    /** Adresse abonnée à la newsletter depuis ce téléphone. */
+    var newsletter: String
+        get() = sp.getString("newsletter", "") ?: ""
+        set(v) { sp.edit().putString("newsletter", v).apply() }
+    /** Le journal leurre est affiché ; il le reste après un redémarrage de l'app. */
+    var decoyShown: Boolean
+        get() = sp.getBoolean("decoyShown", false)
+        set(v) { sp.edit().putBoolean("decoyShown", v).commit() }
     /** Clé privée X25519 des messages TakoApp (base64) : elle ne quitte jamais ce téléphone. */
     var chatKey: String?
         get() = secure.getString("chat-private-key", null)

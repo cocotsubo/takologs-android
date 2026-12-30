@@ -104,12 +104,21 @@ fun Modifier.chatSurface(shape: Shape, tint: Color? = null): Modifier {
         Surface.PIXEL, Surface.WIKI -> Color.White
         Surface.ARCHIVE -> Color(0xFF1F1910)
         Surface.CLEAR -> p.background.copy(alpha = 0.82f)
-        Surface.GLASS -> if (p.isDark) (p.menu ?: hslLift(p.background)).copy(alpha = 0.94f) else Color.White.copy(alpha = 0.92f)
+        Surface.SYSTEM -> if (p.isDark) Color(0xFF26252A) else Color(0xFFE9E9EB)
+        Surface.FLAT, Surface.SKEUO -> p.card
+        Surface.LEATHER -> Color(0xFF5B2E13)
+        Surface.BLACK_LEATHER -> Color(0xFF232120)
+        Surface.GLASS, Surface.AERO -> if (p.isDark) (p.menu ?: hslLift(p.background)).copy(alpha = 0.94f) else Color.White.copy(alpha = 0.92f)
     }
     val line = when (p.surface) {
         Surface.PIXEL -> Color.Black; Surface.ARCHIVE -> Color(0xB38A7046)
         Surface.CLEAR -> p.foreground.copy(alpha = 0.22f); Surface.WIKI -> Color(0xFFD3D6E4)
-        Surface.GLASS -> Color.White.copy(alpha = if (p.isDark) 0.10f else 0.5f)
+        Surface.FLAT -> p.foreground
+        Surface.SKEUO -> Color(0xFFA7B0BB)
+        Surface.LEATHER -> Color(0x80F3D9A8)
+        Surface.BLACK_LEATHER -> Color(0x66E6DFD3)
+        Surface.SYSTEM -> Color.Transparent
+        Surface.GLASS, Surface.AERO -> Color.White.copy(alpha = if (p.isDark) 0.10f else 0.5f)
     }
     val base = if (p.surface == Surface.GLASS) shadow(1.5.dp, shape, ambientColor = Color(0x22000000), spotColor = Color(0x33000000)) else this
     return base.clip(shape).background(fill).border(if (p.surface == Surface.PIXEL) 1.6.dp else 0.7.dp, line, shape)
@@ -157,16 +166,20 @@ fun ContactAvatar(person: SocialPerson, size: Dp = 36.dp, salon: Boolean = false
     }
 }
 
-/** Ma photo, ou le logo TakoLogs tant que je n'en ai pas choisi. */
+/** Ma photo, sinon mon initiale (ou 🐙) sur un dégradé d'accent, avec un filet blanc comme sur iPhone. */
 @Composable
 fun MyAvatar(size: Dp) {
     val app = TakoApp.instance
     val p = LocalPalette.current
     val v by app.social.avatarVersion.collectAsState()
+    val s by app.prefs.settings.collectAsState()
     val img = rememberFileImage(if (v > 0) app.social.avatar() else null, 384, v)
-    Box(Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(p.accent, p.accent.copy(alpha = 0.65f)))), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(p.accent, p.accent.copy(alpha = 0.6f)))).border(1.5.dp, Color.White.copy(alpha = 0.6f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
         if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Image(painterResource(R.drawable.logo_glyph), null, Modifier.size(size * 0.55f), colorFilter = ColorFilter.tint(inkOn(p.accent)))
+        else Text(s.name.trim().take(1).uppercase().ifEmpty { "🐙" }, fontSize = (size.value * 0.45f).sp, fontWeight = FontWeight.Bold, color = Color.White)
     }
 }
 

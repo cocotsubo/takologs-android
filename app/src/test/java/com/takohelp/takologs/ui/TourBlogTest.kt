@@ -47,12 +47,12 @@ class TourBlogTest : DemoTest() {
             compose.onNodeWithContentDescription("Étape 12 sur 12").assertExists(); shot("98-tour-fin")
             compose.onNodeWithText("C’est parti").performClick(); settle()
             assertEquals(TOUR_VERSION, app.prefs.settings.value.tour)
-            compose.onNodeWithText("Bonjour Alex").assertExists()
-            // Revue depuis les réglages : on en ressort au même endroit.
-            open(sc, "settings"); tap("Revoir la présentation", scroll = true); settle()
+            compose.onNodeWithText(com.takohelp.takologs.ui.screens.greeting("Alex")).assertExists()
+            // Revue depuis « Mon TakoLogs » : on en ressort au même endroit.
+            page(sc, "customize"); reach("Revoir la présentation", 0f); tap("Revoir la présentation", scroll = true); settle()
             compose.onNodeWithText("Bienvenue dans la 60.0").assertExists()
             compose.onNodeWithText("Passer").performClick(); settle()
-            compose.onNodeWithText("Revoir la présentation de la 60.0").assertExists()
+            compose.onNodeWithText("Revoir la présentation de la mise à jour").assertExists()
         }
         app.prefs.update { it.copy(tour = 0) }
         launch {

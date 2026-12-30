@@ -17,13 +17,24 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 
 /** Une prise encore active, prête pour la courbe en direct. */
-data class ActiveIngestion(val ingestion: Ingestion, val substance: Substance?, val params: CurveParams, val amplitude: Double)
+data class ActiveIngestion(val ingestion: Ingestion, val substance: Substance?, val params: CurveParams, val amplitude: Double) {
+    /** Fin estimée de l'effet. */
+    val end: Long get() = ingestion.ingestionTime + (params.total * 60_000).toLong()
+}
 
-data class LiveSession(val experience: Experience, val active: List<ActiveIngestion>, val start: Long, val end: Long)
+data class LiveSession(val experience: Experience, val active: List<ActiveIngestion>, val start: Long, val end: Long) {
+    /** La session réduite aux prises tracées. */
+    val shown: Experience get() = experience.copy(ingestions = active.map { it.ingestion })
+}
+
+/** Journal affiché à la place du vrai : démonstration, ou leurre ouvert par le second code. */
+enum class Disguise { NONE, DEMO, DECOY }
 
 /** Journal local (fichier privé de l'app) : sessions, prises, notes, tolérance. */
 class JournalStore(context: Context, private val catalog: Catalog, private val prefs: Prefs) {
-    private val file = File(context.filesDir, "journal.json")
+    private val dir = context.filesDir
+    /** Fichier du journal affiché ; null = rien n'est enregistré (démonstration). */
+    @Volatile private var file: File? = File(dir, "journal.json")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var saveJob: Job? = null
 
@@ -46,17 +57,52 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
     val hasUnsyncedChanges: Boolean get() = localRevision.get() > syncedRevision
     fun markSynced(revision: Long) { syncedRevision = maxOf(syncedRevision, revision) }
 
+    private val _disguise = MutableStateFlow(Disguise.NONE)
+    /** Ce qui est à l'écran ; hors `NONE`, le vrai journal n'est ni chargé, ni synchronisé, ni partagé. */
+    val disguise: StateFlow<Disguise> = _disguise
+    val isReal: Boolean get() = _disguise.value == Disguise.NONE
+
+    /** Au lancement : le leurre reste affiché tant que le vrai code n'a pas été saisi ; une démonstration s'arrête. */
     fun load() {
-        if (!file.exists()) return
-        val loaded = runCatching { JournalDB.from(JSONObject(file.readText())) }.getOrNull()
+        if (prefs.decoyShown) { _disguise.value = Disguise.DECOY; file = File(dir, "journal-alt.json") }
+        read()
+        if (prefs.decoyShown && _db.value.experiences.isEmpty()) _db.value = withTolerance(FakeJournals.decoy())
+    }
+
+    private fun read() {
+        val f = file ?: return
+        if (!f.exists()) return
+        val loaded = runCatching { JournalDB.from(JSONObject(f.readText())) }.getOrNull()
         if (loaded != null) {
             _db.value = loaded
             savedDb = loaded
-        } else if (file.length() > 0) {
+        } else if (f.length() > 0) {
             // Fichier illisible : on le met de côté au lieu de l'écraser par un journal vide.
-            runCatching { file.copyTo(File(file.parentFile, "journal-illisible-${System.currentTimeMillis()}.json")) }
+            runCatching { f.copyTo(File(dir, "journal-illisible-${System.currentTimeMillis()}.json")) }
         }
     }
+
+    /** Remplace le journal affiché. Le vrai est d'abord écrit sur le téléphone ; si l'écriture échoue, rien ne change. */
+    fun disguise(to: Disguise): Boolean {
+        synchronized(this) {
+            if (to == _disguise.value) return true
+            if (!flush()) return false
+            saveJob?.cancel()
+            _disguise.value = to
+            prefs.decoyShown = to == Disguise.DECOY
+            file = when (to) { Disguise.NONE -> File(dir, "journal.json"); Disguise.DECOY -> File(dir, "journal-alt.json"); Disguise.DEMO -> null }
+            savedDb = null
+            _db.value = JournalDB()
+            read()
+            if (to == Disguise.DEMO || to == Disguise.DECOY && _db.value.experiences.isEmpty()) _db.value = withTolerance(if (to == Disguise.DEMO) FakeJournals.demo() else FakeJournals.decoy())
+            flush()
+        }
+        onChange?.invoke(true)
+        return true
+    }
+
+    /** Tire d'autres données factices. */
+    fun newDemo() { if (_disguise.value == Disguise.DEMO) { _db.value = withTolerance(FakeJournals.demo()); onChange?.invoke(true) } }
 
     /** Toute modification passe par ici. Atomique : l'interface et la synchro peuvent écrire en même temps. */
     private fun mutate(fromSync: Boolean = false, f: (JournalDB) -> JournalDB) {
@@ -87,18 +133,22 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
     @Synchronized
     fun flush(): Boolean {
         val db = _db.value
+        val file = file ?: return true
         if (db === savedDb) return true
-        val tmp = File(file.parentFile, "journal.json.tmp")
+        val tmp = File(dir, "journal.json.tmp")
         val ok = try { tmp.writeText(db.toJson().toString()); tmp.renameTo(file) } catch (_: IOException) { false }
         if (ok) savedDb = db else tmp.delete()
         _saveFailed.value = !ok
         return ok
     }
 
-    /** Fusionne la copie du serveur sans perdre une modification faite pendant l'échange. */
-    fun mergeFromServer(remote: JournalDB, lastSync: Long?): MergeResult {
-        var result = MergeResult(_db.value, true)
-        mutate(fromSync = true) { local -> mergeJournals(local, remote, lastSync).also { result = it }.db }
+    /**
+     * Fusionne la copie du serveur sans perdre une modification faite pendant l'échange. Renvoie null si une démonstration
+     * ou le leurre est affiché : ce journal-là ne se mélange pas à celui du serveur et ne lui est jamais envoyé.
+     */
+    fun mergeFromServer(remote: JournalDB, lastSync: Long?): MergeResult? {
+        var result: MergeResult? = null
+        mutate(fromSync = true) { local -> if (!isReal) local.also { result = null } else mergeJournals(local, remote, lastSync).also { result = it }.db }
         return result
     }
 
@@ -171,17 +221,25 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
         return ings.indices.map { CurveMath.Item(ings[it].ingestionTime, ings[it].curveParams(subs[it]), amps[it]) }
     }
 
-    /** Session dont au moins une prise fait encore effet (estimation), ou session récente. */
+    /** Ni traitement de fond ni effet de plus de 16 h sur la courbe en direct, sauf réglage contraire : ils l'étireraient sur des jours. */
+    private fun onLiveCurve(s: Substance?, p: CurveParams) = prefs.settings.value.more.medsInCurve || s?.category != "medication" && p.total <= 16 * 60
+
+    private fun active(ing: Ingestion): ActiveIngestion {
+        val s = catalog.substance(ing.slug) ?: catalog.find(ing.substanceName)
+        return ActiveIngestion(ing, s, ing.curveParams(s), catalog.amplitude(s, ing.dose, ing.doseUnit, ing.route))
+    }
+
+    /** Prises des 36 dernières heures dont l'effet estimé dure encore. */
+    fun activeIngestions(now: Long = System.currentTimeMillis()): List<ActiveIngestion> =
+        allIngestions.filter { it.ingestionTime <= now && now - it.ingestionTime < 36 * 3_600_000L }.map(::active).filter { onLiveCurve(it.substance, it.params) && now < it.end }
+
+    /** Session de la prise la plus récente qui fait encore effet (estimation), avec ses prises des 24 dernières heures. */
     fun liveSession(now: Long = System.currentTimeMillis()): LiveSession? {
-        val exp = recentExperience(now) ?: return null
-        val active = exp.sortedIngestions.map { ing ->
-            val s = catalog.substance(ing.slug) ?: catalog.find(ing.substanceName)
-            val p = ing.curveParams(s)
-            ActiveIngestion(ing, s, p, catalog.amplitude(s, ing.dose, ing.doseUnit, ing.route))
-        }
-        val start = active.minOfOrNull { it.ingestion.ingestionTime } ?: exp.experienceDate
-        val end = active.maxOfOrNull { it.ingestion.ingestionTime + (it.params.total * 60_000).toLong() } ?: (start + 4 * 3_600_000)
-        return LiveSession(exp, active, start, maxOf(end, now))
+        val newest = activeIngestions(now).maxByOrNull { it.ingestion.ingestionTime }?.ingestion ?: return null
+        val exp = _db.value.experiences.firstOrNull { e -> e.ingestions.any { it.id == newest.id } } ?: return null
+        val items = exp.sortedIngestions.filter { now - it.ingestionTime < 24 * 3_600_000L && it.ingestionTime <= now + 60_000 }.map(::active).filter { onLiveCurve(it.substance, it.params) }
+        if (items.isEmpty()) return null
+        return LiveSession(exp, items, items.minOf { it.ingestion.ingestionTime }, items.maxOf { it.end })
     }
 
     // --- Tolérance (dernière prise par substance) ---
@@ -219,7 +277,7 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
         return sb.toString()
     }
 
-    /** Importe un export TakoLogs (iOS / site / Android) ou PsychonautWiki Journal. Renvoie le nombre de sessions ajoutées. */
+    /** Importe un export TakoLogs (iOS / site / Android), PsychonautWiki Journal ou Piru. Renvoie le nombre de sessions ajoutées. */
     fun importText(text: String): Int {
         val trimmed = text.trim()
         val incoming: List<Experience> = when {
@@ -227,6 +285,7 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
             else -> {
                 val o = JSONObject(trimmed)
                 when {
+                    o.has("piruExportVersion") || o.has("sessions") && o.has("orphanDoses") -> JournalExporter.fromPiru(o)
                     o.has("experiences") && isPsychonautWiki(o) -> fromPW(o)
                     o.has("experiences") -> JournalDB.from(o).experiences
                     o.has("journal") -> JournalDB.from(o.getJSONObject("journal")).experiences

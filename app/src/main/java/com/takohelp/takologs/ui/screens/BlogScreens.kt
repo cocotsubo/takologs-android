@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import com.takohelp.takologs.ui.kit.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,10 +29,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
+import com.takohelp.takologs.ui.kit.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.takohelp.takologs.ui.kit.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -129,17 +130,25 @@ private fun Meta(post: BlogPost) {
     }
 }
 
+/** Couverture d'un article : son image, ou l'emoji de la substance dont il parle sur un dégradé. */
+@Composable
+fun BlogCover(post: BlogPost, height: Dp) {
+    val app = TakoApp.instance
+    val about = remember(post.slug) { (post.title + " " + post.tag.orEmpty()).split(Regex("[ ,:;!?«»()’']+")).filter { it.length >= 3 }.firstNotNullOfOrNull { app.catalog.find(it) } }
+    Picture(post.cover, height, about?.emoji ?: "📰", about?.let { categoryTint(it.category) })
+}
+
 /** Image d'article ; sans réseau, un dégradé aux couleurs du thème. `height` nul : proportions de l'image. */
 @Composable
-private fun Picture(url: String?, height: Dp?) {
+internal fun Picture(url: String?, height: Dp?, emoji: String = "📰", tint: Color? = null) {
     val p = LocalPalette.current
     val blog = TakoApp.instance.blog
     val file by produceState<File?>(null, url) { value = url?.let { blog.picture(it) } }
     val img = rememberFileImage(file, 1280)
     if (height == null && img == null) return
     val shape = if (height == null) Modifier.aspectRatio(img!!.let { (it.width.toFloat() / it.height).coerceIn(0.5f, 3f) }).clip(RoundedCornerShape(16.dp)) else Modifier.height(height)
-    Box(Modifier.fillMaxWidth().then(shape).background(Brush.linearGradient(listOf(p.accent.copy(alpha = 0.55f), p.accent.copy(alpha = 0.15f)))), contentAlignment = Alignment.Center) {
-        if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Text("📰", Modifier.clearAndSetSemantics {}, fontSize = 40.sp)
+    Box(Modifier.fillMaxWidth().then(shape).background(Brush.linearGradient((tint ?: p.accent).let { listOf(it.copy(alpha = 0.75f), it.copy(alpha = 0.25f), p.accent.copy(alpha = 0.35f)) })), contentAlignment = Alignment.Center) {
+        if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Text(emoji, Modifier.clearAndSetSemantics {}, fontSize = 50.sp)
     }
 }
 
@@ -205,7 +214,7 @@ fun BlogPostScreen(nav: NavHostController, slug: String) {
 
 /** Filet à gauche : introduction, encadré. */
 @Composable
-private fun Lead(content: @Composable () -> Unit) {
+internal fun Lead(content: @Composable () -> Unit) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.accent.copy(alpha = 0.12f)).height(IntrinsicSize.Min).padding(16.dp)) {
         Box(Modifier.width(4.dp).fillMaxHeight().clip(CircleShape).background(p.accent))

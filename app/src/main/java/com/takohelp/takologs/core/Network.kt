@@ -169,6 +169,12 @@ class AccountStore(private val prefs: Prefs) {
 
     suspend fun forgot(email: String) { call("forgot-password", JSONObject().put("email", email.trim())) }
 
+    /** Nouveau mot de passe avec le code du lien reçu par e-mail. */
+    suspend fun reset(token: String, password: String) {
+        if (password.length < 8) throw NetError("weak_password", message("weak_password"))
+        call("reset-password", JSONObject().put("token", token.trim()).put("password", password))
+    }
+
     suspend fun logout() {
         prefs.token?.let { t -> runCatching { call("logout", JSONObject().put("token", t)) } }
         prefs.token = null
@@ -207,6 +213,7 @@ class AccountStore(private val prefs: Prefs) {
      */
     suspend fun sync(journal: JournalStore): Boolean = syncMutex.withLock {
         val t = prefs.token ?: return@withLock false
+        if (!journal.isReal) return@withLock false
         _syncing.value = true
         _status.value = tl("Synchronisation…", "Syncing…")
         try {
@@ -221,7 +228,7 @@ class AccountStore(private val prefs: Prefs) {
                 // Tout ce qui est modifié après cet instant repartira à la synchro suivante.
                 val snapshotAt = System.currentTimeMillis()
                 val revision = journal.revision
-                val merge = journal.mergeFromServer(remote, prefs.settings.value.lastSync.takeIf { it > 0 })
+                val merge = journal.mergeFromServer(remote, prefs.settings.value.lastSync.takeIf { it > 0 }) ?: return@withContext false
                 // Journal non enregistré ici : la synchro ne doit pas se noter comme faite.
                 if (!journal.flush()) throw IOException(NOT_SAVED)
 

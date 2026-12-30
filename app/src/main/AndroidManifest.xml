@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -200,6 +201,538 @@
             android:exported="true"
             android:icon="@mipmap/icon_futur"
             android:roundIcon="@mipmap/icon_futur">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconSand"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_sand"
+            android:roundIcon="@mipmap/icon_sand">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconNight"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_night"
+            android:roundIcon="@mipmap/icon_night">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconMono"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_mono"
+            android:roundIcon="@mipmap/icon_mono">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconInk"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_ink"
+            android:roundIcon="@mipmap/icon_ink">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconAurora"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_aurora"
+            android:roundIcon="@mipmap/icon_aurora">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconOcean"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_ocean"
+            android:roundIcon="@mipmap/icon_ocean">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconCurve"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_curve"
+            android:roundIcon="@mipmap/icon_curve">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconNoel"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_noel"
+            android:roundIcon="@mipmap/icon_noel">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconLove"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_love"
+            android:roundIcon="@mipmap/icon_love">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconLab"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_lab"
+            android:roundIcon="@mipmap/icon_lab">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconOled"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_oled"
+            android:roundIcon="@mipmap/icon_oled">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconHalloween"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_halloween"
+            android:roundIcon="@mipmap/icon_halloween">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconNeon"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_neon"
+            android:roundIcon="@mipmap/icon_neon">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconGalaxy"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_galaxy"
+            android:roundIcon="@mipmap/icon_galaxy">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconEden"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_eden"
+            android:roundIcon="@mipmap/icon_eden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconGta6"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_gta6"
+            android:roundIcon="@mipmap/icon_gta6">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconGold"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_gold"
+            android:roundIcon="@mipmap/icon_gold">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconBreakingbad"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_breakingbad"
+            android:roundIcon="@mipmap/icon_breakingbad">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconMatrix"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_matrix"
+            android:roundIcon="@mipmap/icon_matrix">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconPride"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_pride"
+            android:roundIcon="@mipmap/icon_pride">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconMinimal"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_minimal"
+            android:roundIcon="@mipmap/icon_minimal">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconAstronaut"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_astronaut"
+            android:roundIcon="@mipmap/icon_astronaut">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconLsd"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_lsd"
+            android:roundIcon="@mipmap/icon_lsd">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconSnow"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_snow"
+            android:roundIcon="@mipmap/icon_snow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconWeed"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_weed"
+            android:roundIcon="@mipmap/icon_weed">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconCyberpunk"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_cyberpunk"
+            android:roundIcon="@mipmap/icon_cyberpunk">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconLeather"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_leather"
+            android:roundIcon="@mipmap/icon_leather">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconSkeuo"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_skeuo"
+            android:roundIcon="@mipmap/icon_skeuo">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconDrank"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_drank"
+            android:roundIcon="@mipmap/icon_drank">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconClassic"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_classic"
+            android:roundIcon="@mipmap/icon_classic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconAero"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_aero"
+            android:roundIcon="@mipmap/icon_aero">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconDune"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_dune"
+            android:roundIcon="@mipmap/icon_dune">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconFire"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_fire"
+            android:roundIcon="@mipmap/icon_fire">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconLeatherblack"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_leatherblack"
+            android:roundIcon="@mipmap/icon_leatherblack">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconRacer"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_racer"
+            android:roundIcon="@mipmap/icon_racer">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconDusk"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_dusk"
+            android:roundIcon="@mipmap/icon_dusk">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconBliss"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_bliss"
+            android:roundIcon="@mipmap/icon_bliss">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconDeveloper"
+            android:targetActivity=".TakoActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_developer"
+            android:roundIcon="@mipmap/icon_developer">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

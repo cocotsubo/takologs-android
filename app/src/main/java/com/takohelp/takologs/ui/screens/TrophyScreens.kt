@@ -1,247 +1,165 @@
 package com.takohelp.takologs.ui.screens
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import com.takohelp.takologs.R
-import com.takohelp.takologs.core.Settings
-import android.content.ComponentName
-import android.content.Context
-import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.takohelp.takologs.TakoApp
-import com.takohelp.takologs.notify.ContactShortcuts
-import kotlinx.coroutines.launch
-import com.takohelp.takologs.core.L10n
-import com.takohelp.takologs.core.Trophies
-import com.takohelp.takologs.core.Trophy
-import com.takohelp.takologs.core.TrophyEvent
-import com.takohelp.takologs.core.tl
-import com.takohelp.takologs.ui.FantasyTheme
-import com.takohelp.takologs.ui.LocalPalette
-import com.takohelp.takologs.ui.TakoCard
-import com.takohelp.takologs.ui.TakoScreen
-import com.takohelp.takologs.ui.fadeIn
+import com.takohelp.takologs.core.*
+import com.takohelp.takologs.ui.*
+import com.takohelp.takologs.ui.kit.*
+import kotlin.random.Random
 
-/** Page des trophées (Plus › Trophées). */
+private val Trophy.Family.icon: String get() = when (this) {
+    Trophy.Family.DISCOVERY -> "sparkles"
+    Trophy.Family.JOURNAL -> "book.closed.fill"
+    Trophy.Family.SOBRIETY -> "leaf.fill"
+    Trophy.Family.MUSIC -> "music.note"
+    Trophy.Family.SOCIAL -> "person.2.fill"
+}
+
 @Composable
 fun TrophiesScreen(nav: NavHostController) {
     val app = TakoApp.instance
     val p = LocalPalette.current
-    val unlocked by app.trophies.unlocked.collectAsState()
-    LaunchedEffect(Unit) { app.trophies.evaluate(app.journal.db.value); app.trophies.event(TrophyEvent.TROPHIES_READ) }
-    TakoScreen(tl("Trophées", "Trophies"), { nav.popBackStack() }) { m ->
-        LazyColumn(m.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
-                val n = Trophies.all.count { it.id in unlocked }
-                Text(tl("$n sur ${Trophies.all.size} · découvre l'app, tiens ton journal, fais des pauses.", "$n of ${Trophies.all.size} · explore the app, keep your journal, take breaks."),
-                    style = MaterialTheme.typography.bodyMedium, color = p.secondary)
-                LinearProgressIndicator({ n / Trophies.all.size.toFloat() }, Modifier.fillMaxWidth().padding(top = 8.dp), color = p.accent, trackColor = p.accent.copy(alpha = 0.18f))
-            }
-            Trophy.Family.entries.forEach { f ->
-                val list = Trophies.all.filter { it.family == f }
-                item { Text(f.label, style = MaterialTheme.typography.titleMedium, color = p.accent) }
-                items(list.chunked(2)) { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { t -> TrophyTile(t, unlocked[t.id], Modifier.weight(1f)) }
-                        if (row.size == 1) Box(Modifier.weight(1f))
-                    }
-                }
-            }
+    val won by app.trophies.unlocked.collectAsState()
+    LaunchedEffect(Unit) { app.trophies.event(TrophyEvent.TROPHIES_READ); app.trophies.evaluate(app.journal.db.value) }
+    val count = Trophies.all.count { it.id in won }
+    TakoPage({ nav.popBackStack() }) {
+        item {
+            SectionHeader(tl("$count sur ${Trophies.all.size}", "$count of ${Trophies.all.size}"), tl("Trophées", "Trophies"),
+                tl("Découvre l’app, tiens ton journal, fais des pauses : chaque étape compte.", "Explore the app, keep your journal, take breaks: every step counts."), sf("trophy.fill"))
+        }
+        item { LinearProgressIndicator({ count / Trophies.all.size.toFloat() }) }
+        Trophy.Family.entries.forEach { family ->
+            val list = Trophies.all.filter { it.family == family }
+            item { CardTitle(family.label, sf(family.icon)) }
+            item { AdaptiveGrid(list, 150.dp, 10.dp) { TrophyTile(it, won[it.id]) } }
         }
     }
 }
 
 @Composable
-private fun TrophyTile(t: Trophy, date: Long?, modifier: Modifier) {
+private fun TrophyTile(t: Trophy, at: Long?) {
     val p = LocalPalette.current
-    TakoCard(modifier, padding = 12.dp) {
-        Text(t.emoji, fontSize = 32.sp, modifier = Modifier.alpha(if (date != null) 1f else 0.4f))
-        Text(t.title, style = MaterialTheme.typography.titleSmall, color = p.foreground, maxLines = 2)
-        Text(t.detail, style = MaterialTheme.typography.bodySmall, color = p.secondary, minLines = 2)
-        if (date != null) Text(L10n.shortDate(date), style = MaterialTheme.typography.bodySmall, color = p.accent)
-        else LinearProgressIndicator({ TakoApp.instance.trophies.progress(t) }, Modifier.fillMaxWidth(), color = p.accent, trackColor = p.accent.copy(alpha = 0.18f))
+    val type = MaterialTheme.typography
+    TakoCard(Modifier.fillMaxHeight(), radius = 18.dp, padding = 12.dp, spacing = 6.dp) {
+        Text(t.emoji, if (at != null) Modifier else Modifier.alpha(0.45f).grey(), fontSize = 34.sp, lineHeight = 42.sp)
+        Text(t.title, style = type.titleSmall, color = p.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(t.detail, style = type.labelMedium, color = p.secondary, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (at != null) Text(L10n.dateTime(at), style = type.labelSmall, color = p.accent)
+        else LinearProgressIndicator({ TakoApp.instance.trophies.progress(t) }, Modifier.padding(vertical = 5.dp))
     }
 }
 
-/** Félicitations, un trophée à la fois. */
+private val greyPaint = Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
+
+/** Emoji en gris : le trophée n'est pas encore gagné. */
+private fun Modifier.grey() = drawWithContent { drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), greyPaint); drawContent(); it.restore() } }
+
+/** Félicitations en plein écran, un trophée à la fois. */
 @Composable
 fun TrophyCelebration() {
     val app = TakoApp.instance
-    val p = LocalPalette.current
     val list by app.trophies.celebrating.collectAsState()
     val t = list.firstOrNull() ?: return
-    val theme = FantasyTheme.entries.firstOrNull { it.trophy == t.id }
-    AlertDialog(
-        onDismissRequest = { app.trophies.celebrated() },
-        title = { Text(tl("Trophée débloqué", "Trophy unlocked"), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = p.accent, style = MaterialTheme.typography.titleMedium) },
-        text = {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(t.emoji, fontSize = 72.sp, modifier = Modifier.fadeIn(app.prefs.settings.value.reduceMotion))
-                Text(t.title, style = MaterialTheme.typography.headlineMedium, color = p.foreground, textAlign = TextAlign.Center)
-                Text(t.detail, style = MaterialTheme.typography.bodyMedium, color = p.secondary, textAlign = TextAlign.Center)
-                if (theme != null) Text(tl("Nouveau thème : ${theme.emoji} ${theme.label}", "New theme: ${theme.emoji} ${theme.label}"), style = MaterialTheme.typography.titleSmall, color = p.accent, textAlign = TextAlign.Center)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { app.trophies.celebrated() }) { Text(if (list.size > 1) tl("Suivant (${list.size - 1})", "Next (${list.size - 1})") else tl("Continuer", "Continue")) }
-        },
-    )
+    key(t.id) { Celebration(t, list.size - 1) { app.trophies.celebrated() } }
 }
 
-/** Icône de l'app assortie au thème : un seul alias de lanceur est actif à la fois. */
-object AppIcons {
-    /** Le logo en carte ou la courbe seule, en trois couleurs : sans fond de lanceur, comme les packs d'icônes. */
-    val free = listOf("carte", "cartenoire", "cartebeige", "libre", "librenoire", "librebeige")
-    private val all = listOf("") + free + FantasyTheme.entries.map { it.id }
-
-    private fun component(ctx: Context, id: String) = ComponentName(ctx.packageName, "com.takohelp.takologs." + if (id.isEmpty()) "MainActivity" else "Icon" + id.replaceFirstChar { it.uppercase() })
-
-    /** Entrée du lanceur active (l'icône choisie). */
-    fun current(ctx: Context): ComponentName {
-        val on = all.drop(1).map { component(ctx, it) }.firstOrNull { ctx.packageManager.getComponentEnabledSetting(it) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }
-        return on ?: component(ctx, "")
-    }
-
-    /** L'icône du thème complet si elle est demandée, sinon celle choisie dans les réglages. */
-    fun wanted(s: Settings): String = if (s.themeIcon && s.fantasy.isNotEmpty()) s.fantasy else s.appIcon.takeIf { it in all } ?: ""
-
-    private fun set(ctx: Context, id: String, on: Boolean) = ctx.packageManager.setComponentEnabledSetting(
-        component(ctx, id), if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP,
-    )
-    private fun isOn(ctx: Context, id: String) = when (ctx.packageManager.getComponentEnabledSetting(component(ctx, id))) {
-        PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
-        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> id.isEmpty()
-        else -> false
-    }
-
-    /**
-     * Met l'icône du lanceur en accord avec les réglages. Android ferme l'app quand une de ses entrées change, malgré
-     * `DONT_KILL_APP` : on ne le fait donc que lorsque l'app passe en arrière-plan (`TakoActivity.onStop`).
-     */
-    fun sync(ctx: Context) {
-        val id = wanted(TakoApp.instance.prefs.settings.value)
-        if (all.any { isOn(ctx, it) != (it == id) }) apply(ctx, id)
-    }
-
-    fun apply(ctx: Context, id: String) {
-        // L'icône voulue d'abord : l'app garde toujours au moins une entrée dans le lanceur.
-        for (i in all.sortedByDescending { it == id }) set(ctx, i, i == id)
-        refreshShortcuts()
-    }
-
-    private fun refreshShortcuts() {
-        // Les raccourcis vers les contacts dépendent de l'entrée active.
-        TakoApp.instance.run { appScope.launch { ContactShortcuts.refresh(this@run) } }
-    }
-}
-
-/** Icône de l'app hors thème : classique, carte ou courbe. */
 @Composable
-fun AppIconPicker(selected: String, onPick: (String) -> Unit) {
-    val p = LocalPalette.current
-    Text(tl("Icône de l’app", "App icon"), style = MaterialTheme.typography.titleSmall, color = p.foreground)
-    Text(tl("Elle change quand tu quittes l’app.", "It changes when you leave the app."), style = MaterialTheme.typography.bodySmall, color = p.secondary)
-    ScrollRow(10) {
-        for ((id, label, res) in listOf(
-            Triple("", tl("Classique", "Classic"), R.drawable.ic_launcher_fg),
-            Triple("carte", tl("Carte", "Card"), R.drawable.icon_carte),
-            Triple("cartenoire", tl("Carte noire", "Black card"), R.drawable.icon_cartenoire),
-            Triple("cartebeige", tl("Carte beige", "Beige card"), R.drawable.icon_cartebeige),
-            Triple("libre", tl("Courbe", "Curve"), R.drawable.icon_libre),
-            Triple("librenoire", tl("Courbe noire", "Black curve"), R.drawable.icon_librenoire),
-            Triple("librebeige", tl("Courbe beige", "Beige curve"), R.drawable.icon_librebeige),
-        )) Column(
-            Modifier.width(96.dp).clip(RoundedCornerShape(14.dp)).selectable(id == selected, role = Role.RadioButton) { onPick(id) },
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Box(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF17120D)).border(if (id == selected) 3.dp else 1.dp, if (id == selected) p.accent else p.foreground.copy(alpha = 0.15f), RoundedCornerShape(18.dp))) {
-                // Le dessin occupe les deux tiers du calque, comme dans le lanceur.
-                Image(painterResource(res), null, Modifier.fillMaxSize().scale(1.5f))
-            }
-            Text(label, style = MaterialTheme.typography.labelMedium, color = p.foreground, textAlign = TextAlign.Center)
-        }
-    }
-}
-
-/** Sélecteur des thèmes complets ; un thème verrouillé montre comment le débloquer. */
-@Composable
-fun FantasyThemePicker(selected: String, onPick: (FantasyTheme?) -> Unit) {
+private fun Celebration(t: Trophy, remaining: Int, onClose: () -> Unit) {
     val app = TakoApp.instance
     val p = LocalPalette.current
-    val unlocked by app.trophies.unlocked.collectAsState()
-    var locked by remember { mutableStateOf<FantasyTheme?>(null) }
-    ScrollRow(10) {
-        FantasyTheme.entries.forEach { t ->
-            val open = t.trophy in unlocked || t.id == selected
-            val on = t.id == selected
-            Column(
-                Modifier.width(82.dp).clip(RoundedCornerShape(14.dp)).clickable { if (!open) locked = t else onPick(if (on) null else t) },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Box {
-                    Box(
-                        Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(t.blobs.map { Color(it) }))
-                            .border(if (on) 3.dp else 1.dp, if (on) p.accent else p.foreground.copy(alpha = 0.15f), RoundedCornerShape(18.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(t.emoji, fontSize = 28.sp) }
-                    if (!open) Icon(Icons.Default.Lock, tl("Verrouillé", "Locked"), tint = Color.White,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(4.dp).size(12.dp))
-                }
-                Text(t.label, style = MaterialTheme.typography.labelMedium, color = p.foreground, maxLines = 1)
+    val type = MaterialTheme.typography
+    val still = LocalReduceMotion.current
+    val won by app.trophies.unlocked.collectAsState()
+    val theme = remember(t.id) { FantasyTheme.entries.filter { it.trophy == t.id } }
+    // Sur ce fond sombre, l'accent des thèmes clairs manque de lumière : on prend celui du thème sombre.
+    val accent = if (hueOf(p.accent) < 0) Color.White else androidx.compose.ui.graphics.lerp(p.accent, Color.White, if (p.isDark) 0f else 0.35f)
+    val pop = remember { Animatable(if (still) 1f else 0.2f) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, spring(0.5f, 110f)) }
+    val shine = if (still) 0.5f else rememberInfiniteTransition("trophy").animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearOutSlowInEasing)), "shine").value
+    BackHandler(onBack = onClose)
+    Box(
+        Modifier.fillMaxSize().background(Color(0xFF0B0A09)).background(Brush.verticalGradient(listOf(p.accent.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.92f))))
+            .clickable(remember { MutableInteractionSource() }, null, onClick = {}),
+        Alignment.Center,
+    ) {
+        if (!still) Confetti(p.accent)
+        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp), Arrangement.spacedBy(18.dp), Alignment.CenterHorizontally) {
+            Spacer(Modifier.weight(1f))
+            Text(tl("Trophée débloqué", "Trophy unlocked"), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.titleSmall.copy(letterSpacing = 2.sp), color = accent)
+            Box(
+                Modifier.size(190.dp).drawBehind {
+                    drawCircle(p.accent.copy(alpha = 0.28f), size.minDimension / 2 * (0.92f + 0.2f * shine))
+                    drawCircle(accent.copy(alpha = 0.5f * (1 - shine)), size.minDimension / 2 * (1 + 0.25f * shine), style = Stroke(2.dp.toPx()))
+                },
+                Alignment.Center,
+            ) { Text(t.emoji, Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value; rotationZ = -25f * (1 - (pop.value - 0.2f) / 0.8f) }, fontSize = 92.sp, lineHeight = 112.sp) }
+            Text(t.title, style = type.headlineLarge, color = Color.White, textAlign = TextAlign.Center)
+            Text(t.detail, Modifier.padding(horizontal = 12.dp), style = type.bodyMedium, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center)
+            theme.forEach { f -> Text(tl("Nouveau thème : ${f.emoji} ${f.label}", "New theme: ${f.emoji} ${f.label}"), style = type.titleSmall, color = accent, textAlign = TextAlign.Center) }
+            val n = Trophies.all.count { it.id in won }
+            Text(tl("$n trophées sur ${Trophies.all.size}", "$n of ${Trophies.all.size} trophies"),
+                Modifier.background(Color.White.copy(alpha = 0.1f), CircleShape).padding(horizontal = 14.dp, vertical = 7.dp), style = type.labelLarge.bold, color = accent)
+            Spacer(Modifier.weight(1f))
+            Button(onClose, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 28.dp), contentPadding = PaddingValues(vertical = 13.dp)) {
+                Text(if (remaining > 0) tl("Suivant ($remaining)", "Next ($remaining)") else tl("Continuer", "Continue"))
             }
         }
     }
-    locked?.let { t ->
-        val trophy = Trophies.find(t.trophy)
-        AlertDialog(
-            onDismissRequest = { locked = null },
-            title = { Text("${t.emoji} ${t.label}") },
-            text = { Text(tl("Ce thème se débloque avec le trophée ", "This theme unlocks with the trophy ") + "${trophy?.emoji} «\u00A0${trophy?.title}\u00A0» : ${trophy?.detail}") },
-            confirmButton = { TextButton(onClick = { locked = null }) { Text("OK") } },
-        )
+}
+
+private class Bit(val x: Float, val delay: Float, val size: Float, val color: Color?, val spin: Float)
+
+/** Pluie de confettis : un sur trois à la couleur du thème. */
+@Composable
+fun Confetti(color: Color, modifier: Modifier = Modifier) {
+    val bits = remember { List(60) { i -> Bit(Random.nextFloat(), Random.nextFloat() * 2.2f, 6 + Random.nextFloat() * 7, if (i % 3 == 0) null else Color.hsv(Random.nextFloat() * 360, 0.7f, 0.95f), Random.nextFloat() * 720 - 360) } }
+    var t by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) { val t0 = withFrameNanos { it }; while (true) withFrameNanos { t = (it - t0) / 1e9f } }
+    Canvas(modifier.fillMaxSize()) {
+        for (b in bits) {
+            val f = (t - b.delay) / 3.2f
+            if (f < 0) continue
+            val k = f % 1f
+            val at = Offset(b.x * size.width, -40.dp.toPx() + k * (size.height + 80.dp.toPx()))
+            val s = Size(b.size.dp.toPx(), b.size.dp.toPx() / 2)
+            rotate(b.spin * k, at) { drawRoundRect(b.color ?: color, at - Offset(s.width / 2, s.height / 2), s, CornerRadius(2.dp.toPx())) }
+        }
     }
 }

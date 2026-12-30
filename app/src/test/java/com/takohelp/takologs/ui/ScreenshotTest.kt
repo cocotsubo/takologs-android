@@ -3,6 +3,7 @@ package com.takohelp.takologs.ui
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -44,13 +45,14 @@ class ScreenshotTest {
         app.ensureCatalog()
         val now = System.currentTimeMillis()
         val h = 3_600_000L
-        val past = app.journal.add(Ingestion(substanceName = "LSD", slug = "lsd", dose = 100.0, doseUnit = "µg", ingestionTime = now - 9 * 86_400_000L), null)
-        app.journal.upsert(app.journal.experience(past)!!.copy(title = "Festival", location = "Nantes", favorite = true))
         val id = app.journal.add(Ingestion(substanceName = "MDMA", dose = 100.0, doseUnit = "mg", ingestionTime = now - 2 * h), null)
         app.journal.add(Ingestion(substanceName = "MDMA", dose = 50.0, doseUnit = "mg", ingestionTime = now - h), id)
         app.journal.add(Ingestion(substanceName = "Alcool", dose = 2.0, doseUnit = "verre", ingestionTime = now - 30 * 60_000L), id)
         app.journal.addNote(id, TimedNote(time = now - 50 * 60_000L, text = "Bien, un peu chaud. Pause eau."))
         app.journal.upsert(app.journal.experience(id)!!.copy(title = "Soirée chez Sam", stomach = "full"))
+        // L'ancienne session en dernier : seule dans le journal, elle fêterait neuf jours de pause.
+        val past = app.journal.add(Ingestion(substanceName = "LSD", slug = "lsd", dose = 100.0, doseUnit = "µg", ingestionTime = now - 9 * 86_400_000L), null)
+        app.journal.upsert(app.journal.experience(past)!!.copy(title = "Festival", location = "Nantes", favorite = true))
         app.pharmacy.upsert(PharmacyItem(name = "Sertraline", strength = 50.0, stock = 24.0, times = listOf("08:30", "20:30")))
         val g = SevrageGoal(substance = "Alcool", start = now - 20 * 86_400_000L, why = "Mieux dormir")
         app.sevrage.upsertGoal(g)
@@ -64,7 +66,7 @@ class ScreenshotTest {
 
     private fun tap(text: String) {
         compose.onAllNodesWithText(text, substring = true).onFirst().performClick()
-        compose.mainClock.advanceTimeBy(800)
+        repeat(2) { compose.mainClock.advanceTimeBy(800); compose.waitForIdle() }
     }
 
     private fun back(sc: ActivityScenario<TakoActivity>) {
@@ -77,8 +79,8 @@ class ScreenshotTest {
         compose.mainClock.autoAdvance = false
         ActivityScenario.launch(TakoActivity::class.java).use {
             shot("01-accueil")
-            // Texte exact : « TakoLogs », en titre de l'accueil, contient aussi « Logs ».
-            compose.onAllNodesWithText("Logs").onFirst().performClick(); compose.mainClock.advanceTimeBy(800); shot("02-logs")
+            // Le dernier « Logs » est l'onglet : le titre de l'accueil contient le même mot.
+            compose.onAllNodesWithText("Logs").onLast().performClick(); compose.mainClock.advanceTimeBy(800); shot("02-logs")
             tap("Soirée chez Sam"); shot("03-session")
             back(it)
             tap("Substances"); shot("04-substances")
@@ -88,18 +90,18 @@ class ScreenshotTest {
             tap("Pose-moi tes questions"); shot("06-takoai")
             back(it)
             tap("Plus"); shot("07-plus")
-            tap("Sevrage et objectifs"); shot("08-sevrage")
-            back(it)
-            tap("Ma pharmacie"); shot("09-pharmacie")
-            back(it)
-            tap("Statistiques"); shot("10-stats")
+            for ((route, name) in listOf("sevrage" to "08-sevrage", "pharmacy" to "09-pharmacie", "stats" to "10-stats")) {
+                it.onActivity { a -> a.pendingPage.value = route }
+                repeat(2) { compose.mainClock.advanceTimeBy(800); compose.waitForIdle() }
+                shot(name); back(it)
+            }
         }
     }
 
     @Test fun captureAddIngestion() {
         compose.mainClock.autoAdvance = false
         ActivityScenario.launch(TakoActivity::class.java).use {
-            tap("Prise"); shot("11-ajout-prise")
+            tap("Ajouter"); shot("11-ajout-prise")
         }
     }
 }

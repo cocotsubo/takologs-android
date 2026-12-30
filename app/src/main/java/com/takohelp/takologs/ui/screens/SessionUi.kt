@@ -66,8 +66,26 @@ fun sessionRange(exp: Experience): Pair<Long, Long> {
     return start to maxOf(items.maxOf { it.end }, start + 60 * 60_000)
 }
 
+/** Première prise et fin estimée de la dernière. */
+fun curveRange(exp: Experience): Pair<Long, Long>? =
+    TakoApp.instance.journal.ingestionItems(exp).takeIf { it.isNotEmpty() }?.let { l -> (l.minOf { it.start } to l.maxOf { it.end }).takeIf { it.second > it.first } }
+
+/** Dose cumulée d'une substance dans une session ; `text` : « 150 mg (2×) », ou « 2× » si les unités diffèrent. */
+class SubstanceTotal(val first: Ingestion, val count: Int, val total: Double?, val mixed: Boolean) {
+    val text: String get() = if (mixed || total == null) "$count×" else "${fmtNumber(total)} ${first.doseUnit}" + if (count > 1) " ($count×)" else ""
+}
+fun totalsOf(exp: Experience): List<SubstanceTotal> = exp.sortedIngestions.groupBy { substanceOf(it)?.slug ?: norm(it.substanceName) }.values.map { l ->
+    SubstanceTotal(l[0], l.size, if (l.all { it.dose != null }) l.sumOf { it.dose!! } else null, l.map { it.doseUnit.lowercase() }.distinct().size > 1)
+}
+
 /** « 21:00 », ou « 21:00 → 21:30 » pour une prise étalée. */
 fun timeText(i: Ingestion): String = L10n.time(i.ingestionTime) + (i.endTime?.takeIf { it > i.ingestionTime }?.let { " → " + L10n.time(it) } ?: "")
+
+/** « 45 min », « 2 h », « 2 h 05 ». */
+fun durationText(ms: Long): String {
+    val m = Math.round(ms / 60_000.0).toInt().coerceAtLeast(0)
+    return if (m < 60) "$m min" else if (m % 60 == 0) "${m / 60} h" else "${m / 60} h %02d".format(m % 60)
+}
 
 /** Dosage cumulé par substance (« 150 mg MDMA · 2 g Alcool »). */
 fun cumulative(exp: Experience): List<String> =

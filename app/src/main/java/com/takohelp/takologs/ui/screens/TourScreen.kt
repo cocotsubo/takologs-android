@@ -34,13 +34,13 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Wallpaper
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import com.takohelp.takologs.ui.kit.Button
+import com.takohelp.takologs.ui.kit.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.takohelp.takologs.ui.kit.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.takohelp.takologs.ui.kit.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -200,8 +200,7 @@ private fun Control(i: Int, open: (String) -> Unit) {
         5 -> link(tl("Découvrir le Salon", "Discover the Salon"), "salon")
         6 -> link(tl("Mes contacts", "My contacts"), "contacts")
         7 -> {
-            FantasyThemePicker(s.fantasy) { t -> app.prefs.update { it.copy(fantasy = t?.id ?: "") } }
-            ChipFlow { themePresets.forEach { t -> TakoChip("${t.emoji} ${t.name}", s.fantasy.isEmpty() && s.hue == t.hue) { app.prefs.update { it.copy(fantasy = "", hue = t.hue) } } } }
+            ThemePicker(null)
         }
         8 -> link(tl("Ajouter une prise", "Add a dose"), "add?exp=&slug=")
         9 -> { link(tl("Ouvrir l’encyclopédie", "Open the encyclopedia"), "substances"); link(tl("Lire le blog", "Read the blog"), "blog") }

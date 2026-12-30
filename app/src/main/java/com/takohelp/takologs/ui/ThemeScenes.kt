@@ -1,15 +1,8 @@
 package com.takohelp.takologs.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
@@ -51,42 +44,37 @@ private fun h(i: Int, salt: Int): Double {
 }
 private fun hf(i: Int, salt: Int) = h(i, salt).toFloat()
 
-/** Fond d'un thème : décor dessiné une seule fois dans une image, puis particules légères par-dessus. */
+/** Décor d'un thème, dessiné une seule fois dans une image. */
 @Composable
-fun ThemeScene(theme: FantasyTheme, reduceMotion: Boolean) {
-    var t by remember { mutableDoubleStateOf(0.0) }
-    val moving = theme == FantasyTheme.RETRO || theme == FantasyTheme.LEOPARD
-    if (moving && !reduceMotion) LaunchedEffect(theme) {
-        val start = withFrameNanos { it }
-        while (true) withFrameNanos { t = (it - start) / 1e9 }
-    }
+fun ThemeScene(scene: Scene, reduceMotion: Boolean) {
     // Rétro 1 bit : le décor, un peu plus grand que l'écran, glisse lentement (aller-retour en 96 s).
-    val (gw, gh) = if (theme == FantasyTheme.RETRO) 1.3f to 1.18f else 1f to 1f
+    val t = rememberClock(scene == Scene.RETRO && !reduceMotion)
+    val (gw, gh) = if (scene == Scene.RETRO) 1.3f to 1.18f else 1f to 1f
     Box(
         Modifier.fillMaxSize().clipToBounds().drawWithCache {
             val big = Size(size.width * gw, size.height * gh)
             val image = ImageBitmap(max(1, big.width.roundToInt()), max(1, big.height.roundToInt()))
-            CanvasDrawScope().draw(this, layoutDirection, Canvas(image), big) { scene(theme) }
+            CanvasDrawScope().draw(this, layoutDirection, Canvas(image), big) { scene(scene) }
             onDrawBehind {
-                val k = if (gw > 1f) ((1 - cos(t / 48 * PI)) / 2).toFloat() else 0f
+                val k = if (gw > 1f) ((1 - cos(t.value / 48 * PI)) / 2).toFloat() else 0f
                 val o = IntOffset(-((big.width - size.width) * k).roundToInt(), -((big.height - size.height) * k).roundToInt())
                 drawImage(image, IntOffset.Zero, IntSize(image.width, image.height), o, filterQuality = FilterQuality.None)
             }
         },
     )
-    if (moving) Canvas(Modifier.fillMaxSize()) { if (theme == FantasyTheme.RETRO) pixelIcons(t) else goldDust(t) }
 }
 
-private fun DrawScope.scene(theme: FantasyTheme) = when (theme) {
-    FantasyTheme.RETRO -> retro()
-    FantasyTheme.LEOPARD -> leopard()
-    FantasyTheme.ENCYCLO -> encyclo()
-    FantasyTheme.ARCHIVES -> archives()
-    FantasyTheme.FUTUR -> futur()
+private fun DrawScope.scene(scene: Scene) = when (scene) {
+    Scene.RETRO -> retro()
+    Scene.LEOPARD -> leopard()
+    Scene.ENCYCLO -> encyclo()
+    Scene.ARCHIVES -> archives()
+    Scene.FUTUR -> futur()
+    else -> classicScene(scene)
 }
 
 /** Icônes pixel qui dérivent et étincelles qui clignotent. */
-private fun DrawScope.pixelIcons(t: Double) {
+internal fun DrawScope.pixelIcons(t: Double) {
     val px = 2.dpx(this).roundToInt().coerceAtLeast(1).toFloat()
     for (i in 0 until 10) {
         val life = 10.0
@@ -106,26 +94,6 @@ private fun DrawScope.pixelIcons(t: Double) {
 }
 private fun snap(v: Float, px: Float) = floor(v / px) * px
 private fun Int.dpx(d: DrawScope) = this * d.density
-
-/** Poussière d'or du Léopard. */
-private fun DrawScope.goldDust(t: Double) {
-    for (i in 0 until 34) {
-        val life = 5.0 + 3 * h(i, 61)
-        val phase = t / life + h(i, 62)
-        val n = floor(phase).toInt()
-        val a = phase - n
-        val x = (h(i + n * 37, 63) * size.width + sin(a * 5 + i) * 10 * density).toFloat()
-        val y = (h(i + n * 37, 64) * size.height + a * 24 * density).toFloat()
-        val alpha = (sin(a * PI) * 0.8).toFloat()
-        val c = Offset(x, y)
-        if (i % 4 == 0) {
-            val r = 4.5f * density * (0.6f + 0.4f * hf(i, 65))
-            drawPath(Path().apply {
-                moveTo(x, y - r); quadraticTo(x, y, x + r, y); quadraticTo(x, y, x, y + r); quadraticTo(x, y, x - r, y); quadraticTo(x, y, x, y - r)
-            }, Color(0xFFFFE7A0).copy(alpha = alpha))
-        } else drawCircle(Color(0xFFF0C070).copy(alpha = alpha), (0.7f + hf(i, 66)) * density, c)
-    }
-}
 
 private fun DrawScope.retro() {
     val w = size.width

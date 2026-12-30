@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
+import com.takohelp.takologs.ui.kit.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,18 +45,19 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Wallpaper
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
+import com.takohelp.takologs.ui.kit.AlertDialog
+import com.takohelp.takologs.ui.kit.Button
+import com.takohelp.takologs.ui.kit.DropdownMenu
+import com.takohelp.takologs.ui.kit.DropdownMenuItem
+import com.takohelp.takologs.ui.kit.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.takohelp.takologs.ui.kit.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.takohelp.takologs.ui.kit.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.takohelp.takologs.ui.kit.TextButton
+import com.takohelp.takologs.ui.kit.ToggleRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -149,7 +150,7 @@ fun TakoAppScreen(nav: NavHostController, outer: PaddingValues) {
             }
         }
         if (contacts.friends.isNotEmpty()) item {
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(tl("Rechercher", "Search")) }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(50))
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(tl("Rechercher", "Search")) }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, radius = 22.dp)
         }
         item {
             Column(Modifier.fillMaxWidth().cardSurface(p, 22.dp)) {
@@ -489,8 +490,8 @@ fun ProfileScreen(nav: NavHostController) {
                         }
                         Text(tl("Avatars TakoLogs", "TakoLogs avatars"), style = MaterialTheme.typography.labelLarge, color = p.secondary)
                         ChipFlow {
-                            LogoAvatars.colors.forEach { (a, b) ->
-                                Box(Modifier.size(46.dp).clip(CircleShape).clickable(onClickLabel = tl("Choisir cet avatar", "Pick this avatar")) { scope.launch { app.social.setAvatar(withContext(Dispatchers.Default) { LogoAvatars.jpeg(ctx, a, b) }) } }) { LogoAvatars.Preview(a, b) }
+                            LogoAvatar.all.forEach { a ->
+                                Box(Modifier.clickable(onClickLabel = tl("Choisir l’avatar ${a.name}", "Pick the ${a.name} avatar")) { scope.launch { app.social.setAvatar(withContext(Dispatchers.Default) { a.jpeg() }) } }) { LogoAvatarImage(a, 46.dp) }
                             }
                         }
                     }

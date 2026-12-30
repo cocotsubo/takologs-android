@@ -2,8 +2,12 @@ package com.takohelp.takologs
 
 import android.app.Application
 import com.takohelp.takologs.core.AccountStore
+import com.takohelp.takologs.core.AppLock
+import com.takohelp.takologs.core.Backup
+import com.takohelp.takologs.core.InboxStore
 import com.takohelp.takologs.core.Catalog
 import com.takohelp.takologs.core.ChatStore
+import com.takohelp.takologs.core.ComboStore
 import com.takohelp.takologs.core.JournalStore
 import com.takohelp.takologs.core.PharmacyStore
 import com.takohelp.takologs.core.Prefs
@@ -21,6 +25,7 @@ import com.takohelp.takologs.core.TrophyEvent
 import com.takohelp.takologs.notify.ChatAlerts
 import com.takohelp.takologs.notify.ContactShortcuts
 import com.takohelp.takologs.notify.Notifier
+import com.takohelp.takologs.notify.Planner
 import com.takohelp.takologs.notify.Reminders
 import com.takohelp.takologs.ui.Wallpapers
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +34,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -45,6 +51,12 @@ class TakoApp : Application() {
     lateinit var social: SocialStore; private set
     lateinit var chat: ChatStore; private set
     lateinit var shared: SharedStore; private set
+    lateinit var inbox: InboxStore; private set
+    lateinit var combos: ComboStore; private set
+    lateinit var lock: AppLock; private set
+    lateinit var backup: Backup; private set
+    /** Augmente quand on demande à revoir l'introduction. */
+    val replayIntro = MutableStateFlow(0)
     /** Appels chiffrés ; tout se passe sur le fil principal. */
     val calls by lazy { CallCenter(chat, socialApi, CoroutineScope(SupervisorJob() + Dispatchers.Main), WebCallEngine(this), PhoneCallDevice(this)) }
     val salon by lazy { SalonStore(this, socialApi) }
@@ -59,7 +71,11 @@ class TakoApp : Application() {
         instance = this
         prefs = Prefs(this)
         catalog = Catalog(this)
+        inbox = InboxStore(this)
+        combos = ComboStore(this)
         journal = JournalStore(this, catalog, prefs)
+        lock = AppLock(prefs, journal)
+        backup = Backup(this, journal, appScope)
         journal.load()
         pharmacy = PharmacyStore(this)
         sevrage = SevrageStore(this)
@@ -76,11 +92,13 @@ class TakoApp : Application() {
         Notifier.createChannels(this)
         journal.onChange = { fromSync ->
             Notifier.updateSession(this)
-            Reminders.scheduleSessionReminders(this)
+            Planner.refresh(this)
+            backup.schedule()
             shared.journalChanged()
+            if (journal.isReal) appScope.launch { trophies.evaluate(journal.db.value) }
             if (!fromSync) scheduleAutoSync(delayMs = 20_000)
         }
-        pharmacy.onChange = { Reminders.schedulePharmacy(this) }
+        pharmacy.onChange = { Reminders.schedulePharmacy(this); Planner.refresh(this) }
     }
 
     private var lastAutoSyncAt = 0L
@@ -91,7 +109,7 @@ class TakoApp : Application() {
      */
     @Synchronized
     fun scheduleAutoSync(delayMs: Long = 0, minGapMs: Long = 60_000) {
-        if (!account.canAutoSync) return
+        if (!account.canAutoSync || !journal.isReal) return
         val wait = maxOf(delayMs, lastAutoSyncAt + minGapMs - System.currentTimeMillis())
         autoSyncJob?.cancel()
         autoSyncJob = appScope.launch {

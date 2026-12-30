@@ -147,8 +147,7 @@ class TakoAppTest : DemoTest() {
             until { "ABCD-1234" in app.shared.watching.value }
             compose.onNodeWithContentDescription("Inviter").performClick(); settle(); shot("81-invitation")
             open(sc, "session/$exp"); settle()
-            compose.onNodeWithContentDescription("Partager").performClick(); settle()
-            compose.onAllNodesWithText("Envoyer sur TakoApp").onFirst().performClick(); settle(800); shot("82-envoyer-session")
+            compose.onNodeWithContentDescription("Envoyer sur TakoApp").performClick(); settle(800); shot("82-envoyer-session")
             tap("@sam", scroll = true); tap("Envoyer (1)", scroll = true)
             until { server.messages.last().let { it.kind == "session" && it.recipient == "sam" } }
             open(sc, "messages?user=lea"); settle(1000); shot("83-discussion-en-session")
@@ -166,7 +165,7 @@ class TakoAppTest : DemoTest() {
         // Accueil
         launch { sc ->
             settle(1200); shot("93-accueil-contacts")
-            compose.onAllNodesWithText("@sam").onFirst().performTouchInput { longClick() }; settle()
+            reach("@sam"); compose.onAllNodesWithText("@sam").onFirst().performTouchInput { longClick() }; settle()
             compose.onAllNodesWithText("Ajouter aux raccourcis").onFirst().performClick(); settle()
             assertEquals(listOf("sam"), app.social.pinned.value)
             compose.onAllNodesWithText("@lea_h2o").onFirst().performClick(); settle(800)

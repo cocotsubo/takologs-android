@@ -46,7 +46,10 @@ data class Substance(
     val color: String?,
     val emoji: String?,
     val en: JSONObject?,
+    val neurotransmitters: List<String> = emptyList(),
 ) {
+    /** Moyenne des trois scores de dommages, 0 à 100. */
+    val harmAverage: Double get() = (harmPhysical + harmDependence + harmSocial) / 3
     val curve: CurveParams get() = curveFor(null)
     val isCustom: Boolean get() = slug.startsWith("custom-")
 
@@ -101,6 +104,7 @@ data class Substance(
                 color = o.str("color"),
                 emoji = o.str("emoji"),
                 en = o.optJSONObject("en"),
+                neurotransmitters = o.optJSONArray("neurotransmitters").strings(),
             )
         }
     }
