@@ -36,7 +36,8 @@ class FantasyTheme(
     val tint: Color get() = Color(accent)
 
     fun isDark(wanted: Boolean) = if (forceLight) false else wanted || forceDark
-    fun unlocked(): Boolean = trophy == null || com.takohelp.takologs.TakoApp.instance.trophies.isUnlocked(trophy)
+    /** Ouvert : thème libre, trophée gagné, ou espace développeur débloqué. */
+    fun unlocked(): Boolean = trophy == null || com.takohelp.takologs.TakoApp.instance.run { prefs.developer.value || trophies.isUnlocked(trophy) }
 
     /** Fond et encre d'une note habillée de ce thème. */
     val noteColors: List<Color> get() = blobs.ifEmpty { listOf(bgDark, accent) }.map { Color(it) }

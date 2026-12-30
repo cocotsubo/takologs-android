@@ -134,7 +134,7 @@ private fun Celebration(t: Trophy, remaining: Int, onClose: () -> Unit) {
             Text(t.detail, Modifier.padding(horizontal = 12.dp), style = type.bodyMedium, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center)
             theme.forEach { f -> Text(tl("Nouveau thème : ${f.emoji} ${f.label}", "New theme: ${f.emoji} ${f.label}"), style = type.titleSmall, color = accent, textAlign = TextAlign.Center) }
             val n = Trophies.all.count { it.id in won }
-            Text(tl("$n trophées sur ${Trophies.all.size}", "$n of ${Trophies.all.size} trophies"),
+            Text(tl("$n trophée${if (n > 1) "s" else ""} sur ${Trophies.all.size}", "$n of ${Trophies.all.size} trophies"),
                 Modifier.background(Color.White.copy(alpha = 0.1f), CircleShape).padding(horizontal = 14.dp, vertical = 7.dp), style = type.labelLarge.bold, color = accent)
             Spacer(Modifier.weight(1f))
             Button(onClose, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 28.dp), contentPadding = PaddingValues(vertical = 13.dp)) {

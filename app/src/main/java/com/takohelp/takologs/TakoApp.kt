@@ -10,6 +10,7 @@ import com.takohelp.takologs.core.Catalog
 import com.takohelp.takologs.core.ChatStore
 import com.takohelp.takologs.core.CloudFiles
 import com.takohelp.takologs.core.ComboStore
+import com.takohelp.takologs.core.CrashLog
 import com.takohelp.takologs.core.JournalStore
 import com.takohelp.takologs.core.PharmacyStore
 import com.takohelp.takologs.core.Prefs
@@ -20,6 +21,7 @@ import com.takohelp.takologs.core.SalonStore
 import com.takohelp.takologs.ui.PhoneCallDevice
 import com.takohelp.takologs.ui.WebCallEngine
 import com.takohelp.takologs.core.SharedStore
+import com.takohelp.takologs.core.TakoAssistant
 import com.takohelp.takologs.core.SocialApi
 import com.takohelp.takologs.core.SocialStore
 import com.takohelp.takologs.core.Trophies
@@ -58,6 +60,7 @@ class TakoApp : Application() {
     lateinit var combos: ComboStore; private set
     lateinit var lock: AppLock; private set
     lateinit var backup: Backup; private set
+    lateinit var assistant: TakoAssistant; private set
     /** Augmente quand on demande à revoir l'introduction. */
     val replayIntro = MutableStateFlow(0)
     /** Appels chiffrés ; tout se passe sur le fil principal. */
@@ -68,12 +71,13 @@ class TakoApp : Application() {
     val wallpapers by lazy { Wallpapers(this) }
 
     /** Tâches de fond. Une erreur imprévue y est notée puis oubliée : elle ne doit jamais fermer l'app. */
-    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.w("TakoLogs", "Tâche de fond interrompue", e) })
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.w("TakoLogs", "Tâche de fond interrompue", e); CrashLog.note(e) })
     private var autoSyncJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
         instance = this
+        CrashLog.install(this)
         prefs = Prefs(this)
         catalog = Catalog(this)
         inbox = InboxStore(this)
@@ -82,6 +86,7 @@ class TakoApp : Application() {
         lock = AppLock(prefs, journal)
         backup = Backup(this, journal, appScope)
         journal.load()
+        assistant = TakoAssistant(this).also { a -> a.bind(journal.disguise.value); journal.onDisguise = a::bind }
         pharmacy = PharmacyStore(this)
         sevrage = SevrageStore(this)
         account = AccountStore(prefs)

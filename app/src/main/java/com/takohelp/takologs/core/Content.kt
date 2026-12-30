@@ -96,14 +96,18 @@ class LiveConfig(private val raw: JSONObject = JSONObject()) {
     val maintenance: String? get() = raw.str("maintenance")?.takeIf { it.isNotBlank() }
     /** Version minimale propre à Android : celle de l'iPhone ne suit pas le même calendrier. */
     val needsUpdate: Boolean get() = raw.str("minVersionAndroid")?.let { compareVersions(BuildConfig.VERSION_NAME, it) < 0 } == true
+    val json: String get() = raw.toString(2).replace("\\/", "/")
 
     companion object {
         private val _state = MutableStateFlow<LiveConfig?>(null)
         val state: StateFlow<LiveConfig?> = _state
-        suspend fun refresh() {
-            if (_state.value != null) return
+        /** Heure de la dernière lecture réussie. */
+        var loadedAt = 0L
+            private set
+        suspend fun refresh(force: Boolean = false) {
+            if (_state.value != null && !force) return
             val r = runCatching { Http.request("https://www.takologs.com/app/config.json", method = "GET", timeoutMs = 10_000) }.getOrNull() ?: return
-            if (r.status == 200) runCatching { _state.value = LiveConfig(JSONObject(r.body)) }
+            if (r.status == 200) runCatching { _state.value = LiveConfig(JSONObject(r.body)); loadedAt = System.currentTimeMillis() }
         }
     }
 }

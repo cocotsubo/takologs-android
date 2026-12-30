@@ -58,7 +58,7 @@ class SocialApi(private val prefs: Prefs, private val account: AccountStore) {
         } catch (e: CancellationException) { throw e } catch (e: IOException) { throw NetError("unreachable", message("unreachable")) }
         if (r.status !in 200..299) {
             val code = runCatching { JSONObject(r.body).text("error") }.getOrDefault("").ifEmpty { "http" }
-            throw NetError(code, message(code))
+            throw NetError(code, message(code), r.status)
         }
         return r.body
     }

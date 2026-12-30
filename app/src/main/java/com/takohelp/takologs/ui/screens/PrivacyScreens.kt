@@ -280,7 +280,7 @@ fun EraseDialog(everything: Boolean, onDismiss: () -> Unit) {
         confirmButton = {
             TextButton({
                 app.journal.eraseAll()
-                if (everything) aiHistory.clear()
+                if (everything) app.assistant.erase()
                 // Dans le leurre, seul le faux journal est effacé.
                 if (everything && app.journal.isReal) {
                     app.pharmacy.items.value.forEach { app.pharmacy.delete(it.id) }

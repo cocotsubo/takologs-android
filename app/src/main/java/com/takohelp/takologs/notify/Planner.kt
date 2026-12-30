@@ -38,8 +38,15 @@ object Planner {
     private var job: Job? = null
 
     private fun sp(ctx: Context): SharedPreferences = ctx.getSharedPreferences("takologs-planned", Context.MODE_PRIVATE)
-    fun pending(ctx: Context): List<Planned> = runCatching { JSONArray(sp(ctx).getString("list", "[]")).mapObjects { Planned.from(it) } }.getOrDefault(emptyList())
-    private fun keep(ctx: Context, list: List<Planned>) = sp(ctx).edit().putString("list", JSONArray().also { a -> list.forEach { a.put(it.toJson()) } }.toString()).apply()
+    private const val PLAN = "list"
+    private const val ASKED = "asked"
+    private fun read(ctx: Context, key: String): List<Planned> = runCatching { JSONArray(sp(ctx).getString(key, "[]")).mapObjects { Planned.from(it) } }.getOrDefault(emptyList())
+    fun pending(ctx: Context): List<Planned> = read(ctx, PLAN) + read(ctx, ASKED)
+    private fun keep(ctx: Context, list: List<Planned>, key: String = PLAN) = sp(ctx).edit().putString(key, JSONArray().also { a -> list.forEach { a.put(it.toJson()) } }.toString()).apply()
+
+    /** Rappel demandé à TakoAI, gardé à part : le recalcul du plan ne l'efface pas. */
+    @Synchronized
+    fun remind(app: TakoApp, p: Planned) { keep(app, read(app, ASKED) + p, ASKED); arm(app) }
 
     /** Page ouverte en touchant la notification. */
     fun link(kind: String): String = "takologs://" + when (kind) {
@@ -77,10 +84,12 @@ object Planner {
     @Synchronized
     fun deliver(app: TakoApp) {
         val now = System.currentTimeMillis()
-        val (due, later) = pending(app).partition { it.at <= now + 20_000 }
-        if (due.isEmpty()) return
-        keep(app, later)
-        due.filter { it.at > now - 2 * HOUR }.forEach { post(app, it) }
+        for (key in listOf(PLAN, ASKED)) {
+            val (due, later) = read(app, key).partition { it.at <= now + 20_000 }
+            if (due.isEmpty()) continue
+            keep(app, later, key)
+            due.filter { it.at > now - 2 * HOUR }.forEach { post(app, it) }
+        }
     }
 
     /** Arme l'alarme de la prochaine notification. Inexacte : pas besoin de la permission « alarmes exactes ». */

@@ -101,6 +101,7 @@ fun BarButton(text: String, prominent: Boolean = false, enabled: Boolean = true,
  * Page de l'app : le contenu défile sous une barre transparente portant un bouton rond « retour »,
  * le titre (centré, ou grand titre qui se replie avec `large`) et les actions dans une capsule de verre.
  * Une feuille remplace le retour et les actions par ses propres boutons (`lead`, `trail`).
+ * `middle` remplace le titre (avatar et état dans TakoAI).
  * `header` reste suspendu sous la barre ; le contenu commence dessous puis défile derrière.
  */
 @Composable
@@ -114,6 +115,7 @@ fun TakoScreen(
     lead: (@Composable () -> Unit)? = null,
     trail: (@Composable () -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
+    middle: (@Composable () -> Unit)? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
     val source = rememberGlassSource()
@@ -133,14 +135,14 @@ fun TakoScreen(
                 Modifier.offset { IntOffset(0, if (large) max(top.roundToPx(), page.titleBottom.toInt()) else top.roundToPx()) }.fillMaxWidth()
                     .onSizeChanged { pinned = with(density) { it.height.toDp() }; page.header = pinned },
             ) { header() }
-            if (bar) TopBar(page, safe, onBack, actions, lead, trail)
+            if (bar) TopBar(page, safe, onBack, actions, lead, trail, middle)
             Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 12.dp)) { floating() }
         }
     }
 }
 
 @Composable
-private fun TopBar(page: PageState, safe: Dp, onBack: (() -> Unit)?, actions: (@Composable RowScope.() -> Unit)?, lead: (@Composable () -> Unit)?, trail: (@Composable () -> Unit)?) {
+private fun TopBar(page: PageState, safe: Dp, onBack: (() -> Unit)?, actions: (@Composable RowScope.() -> Unit)?, lead: (@Composable () -> Unit)?, trail: (@Composable () -> Unit)?, middle: (@Composable () -> Unit)?) {
     val p = LocalPalette.current
     val skeuo = p.surface == Surface.SKEUO
     val style = if (skeuo) TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.White, shadow = Shadow(Color(0x99000000), Offset(0f, -2f), 0.5f))
@@ -152,7 +154,7 @@ private fun TopBar(page: PageState, safe: Dp, onBack: (() -> Unit)?, actions: (@
     Layout(
         {
             Box { if (lead != null) lead() else if (onBack != null) { if (skeuo) SkeuoBack(onBack) else GlassIconButton(onBack, kind = GlassKind.BAR, label = tl("Retour", "Back")) { Icon(Icons.Rounded.ChevronLeft, null, Modifier.size(30.dp)) } } }
-            Text(page.title, Modifier.graphicsLayer { alpha = if (page.large) page.folded else 1f }.semantics { if (!page.large) heading() }, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            if (middle != null) Box { middle() } else Text(page.title, Modifier.graphicsLayer { alpha = if (page.large) page.folded else 1f }.semantics { if (!page.large) heading() }, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             Box { if (trail != null) trail() else if (actions != null) Row(Modifier.height(44.dp).then(if (skeuo) Modifier else Modifier.controlSurface(p, 100.dp, kind = GlassKind.BAR)), Arrangement.Start, Alignment.CenterVertically, actions) }
         },
         Modifier.fillMaxWidth().then(ground).padding(top = safe).height(BAR).padding(horizontal = 16.dp),

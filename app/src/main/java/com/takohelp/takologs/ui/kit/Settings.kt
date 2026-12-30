@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -176,7 +177,7 @@ fun rememberPhotoPicker(onPick: suspend (ByteArray) -> Unit): () -> Unit {
 @Composable
 fun RowScope.Label(text: String, icon: String?) {
     if (icon != null) Icon(sf(icon), null, Modifier.padding(end = 7.dp).size(19.dp))
-    Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
 }
 
 /** Bouton de verre sur toute la largeur. */

@@ -193,8 +193,14 @@ class ChatStore(private val context: Context, private val prefs: Prefs, private 
         })
     }
 
+    /** Dernier envoi refusé : heure et code, jamais le contenu (espace développeur). */
+    var lastFailure: String?
+        get() = sp.getString("last-failure", null)
+        private set(v) { sp.edit().putString("last-failure", L10n.dateTime(System.currentTimeMillis()) + " · " + v).apply() }
+
     private suspend fun send(data: ByteArray, kind: String, name: String, peer: String, quiet: Boolean = false): Boolean = withContext(Dispatchers.Default) {
         if (!_enabled.value) {
+            lastFailure = "inactif"
             if (!quiet) error.value = tl("Active d’abord TakoApp sur ce téléphone : onglet TakoApp › Activer TakoApp.", "Turn on TakoApp on this phone first: TakoApp tab › Turn on TakoApp.")
             return@withContext false
         }
@@ -203,6 +209,7 @@ class ChatStore(private val context: Context, private val prefs: Prefs, private 
         try {
             publishKey()
             val k = key(peer, fresh = true) ?: run {
+                lastFailure = "contact sans clé"
                 if (kind != "call") error.value = tl("Cette personne n’a pas encore ouvert TakoApp sur la dernière version de l’app. Le message n’est pas parti.",
                     "This person hasn’t opened TakoApp on the latest app version yet. The message wasn’t sent.")
                 return@withContext false
@@ -215,6 +222,7 @@ class ChatStore(private val context: Context, private val prefs: Prefs, private 
             if (!quiet) refresh(peer, force = true)
             true
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            lastFailure = (e as? NetError)?.run { code + if (status > 0) " (HTTP $status)" else "" } ?: e.javaClass.simpleName
             // Réseau, clé illisible, stockage plein… : le message reste dans le champ et l'app reste ouverte.
             if (kind != "call") error.value = (e as? NetError)?.message ?: tl("Le message n’est pas parti. Réessaie dans un instant.", "The message wasn’t sent. Try again in a moment.")
             false

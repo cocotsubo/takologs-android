@@ -233,16 +233,17 @@ internal fun ActivateDialog(onDismiss: () -> Unit, onActivate: () -> Unit) {
 @Composable
 private fun TakoAIRow(onClick: () -> Unit) {
     val p = LocalPalette.current
-    val last = aiHistory.lastOrNull()
+    val turns by TakoApp.instance.assistant.turns.collectAsState()
+    val last = turns.lastOrNull()
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(54.dp).clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) { Icon(Icons.Default.AutoAwesome, null, Modifier.size(26.dp), tint = inkOn(p.accent)) }
+        TakoAIAvatar(54.dp)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Tako AI", style = MaterialTheme.typography.titleMedium, color = p.foreground)
                 Icon(Icons.Default.Verified, null, Modifier.padding(start = 4.dp).size(14.dp), tint = p.accent)
             }
             Text(
-                last?.let { (if (it.role == "user") tl("Toi : ", "You: ") else "") + it.content.replace('\n', ' ') } ?: tl("Pose-moi tes questions, je réponds 24 h/24.", "Ask me anything, any time."),
+                last?.let { (if (it.mine) tl("Toi : ", "You: ") else "") + it.content.replace("**", "").replace('\n', ' ') } ?: tl("Pose-moi tes questions, je réponds 24 h/24.", "Ask me anything, any time."),
                 style = MaterialTheme.typography.bodyMedium, color = p.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

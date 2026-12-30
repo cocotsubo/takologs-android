@@ -105,8 +105,6 @@ fun TakoRoot(activity: TakoActivity) {
 
     val locked by app.lock.locked.collectAsState()
     val disguise by app.journal.disguise.collectAsState()
-    // La discussion avec TakoAI parle du vrai journal : elle ne survit pas au passage au leurre.
-    LaunchedEffect(disguise) { if (disguise == Disguise.DECOY) aiHistory.clear() }
 
     val quality = remember(settings.glass) { glassQuality(activity, settings.glass) }
     TakoTheme(settings) {
@@ -252,7 +250,8 @@ private fun Pages(nav: NavHostController, modifier: Modifier, pad: PaddingValues
         page("logs") { LogsScreen(nav, pad) }
         page("substances") { SubstancesScreen(nav, pad) }
         page("chat") { TakoAppScreen(nav, pad) }
-        page("takoai") { TakoScreen("Tako AI", { nav.popBackStack() }) { m -> Box(m) { ChatScreen(nav, PaddingValues()) } } }
+        page("takoai") { TakoAIScreen(nav) }
+        page("developer") { DeveloperScreen(nav) }
         page("contacts") { ContactsScreen(nav) }
         page("contact/{id}") { ContactCardScreen(nav, it.arguments?.getString("id") ?: "") }
         page("profile") { ProfileScreen(nav) }

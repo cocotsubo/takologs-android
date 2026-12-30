@@ -71,6 +71,7 @@ fun MoreScreen(nav: NavHostController) {
     val app = TakoApp.instance
     val unread by app.inbox.unread.collectAsState()
     val decoy by app.journal.disguise.collectAsState()
+    val developer by app.prefs.developer.collectAsState()
     val groups = features(decoy == Disguise.DECOY)
     // Deux colonnes sur un téléphone, davantage si l'écran est plus large (tuiles de 158 au moins).
     val columns = ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 32 + 10) / 168).coerceAtLeast(1)
@@ -102,6 +103,7 @@ fun MoreScreen(nav: NavHostController) {
                 PageRow("doc.text.fill", tk("legal.title")) { nav.navigate("legal") }
             }
         }
+        if (developer) item { Group(tl("Développeur", "Developer")) { PageRow("hammer.fill", tl("Espace développeur", "Developer space")) { nav.navigate("developer") } } }
         item { CreditsCard() }
     }
 }

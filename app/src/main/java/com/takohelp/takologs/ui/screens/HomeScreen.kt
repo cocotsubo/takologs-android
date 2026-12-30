@@ -113,7 +113,7 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
     val blocks = remember(s.homeOrder, s.homeHidden) { HomeLayout.order(s.homeOrder).filter { it !in s.homeHidden } }
     var query by rememberSaveable { mutableStateOf("") }
     val hits = remember(query) { if (query.isBlank()) emptyList() else app.catalog.search(query, limit = 6) }
-    fun ask() { val q = query.trim(); if (q.isNotEmpty()) { aiDraft = q; query = ""; nav.navigate("takoai") } }
+    fun ask() { val q = query.trim(); if (q.isNotEmpty()) { app.assistant.draft.value = q; query = ""; nav.navigate("takoai") } }
     fun add(slug: String = "") = nav.navigate("add?exp=${live?.experience?.id ?: ""}&slug=$slug")
     fun open() { live?.let { nav.navigate("session/${it.experience.id}") } }
     fun note() { live?.let { nav.navigate("note/${it.experience.id}") } }

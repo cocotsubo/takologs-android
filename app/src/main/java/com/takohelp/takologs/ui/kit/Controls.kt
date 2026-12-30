@@ -130,7 +130,7 @@ private fun Capsule(
 ) {
     val source = remember { MutableInteractionSource() }
     Row(
-        modifier.alpha(if (enabled) 1f else 0.45f).pressScale(source)
+        modifier.dimmed(!enabled, 0.45f).pressScale(source)
             .controlSurface(LocalPalette.current, 100.dp, tint, if (prominent) GlassKind.PROMINENT else GlassKind.CONTROL)
             .clickable(source, null, enabled, role = Role.Button, onClick = onClick)
             .defaultMinSize(minWidth = minHeight, minHeight = minHeight).padding(padding),
@@ -169,7 +169,7 @@ fun TextButton(
     }
     val source = remember { MutableInteractionSource() }
     Row(
-        modifier.alpha(if (enabled) 1f else 0.4f).pressScale(source).clickable(source, null, enabled, role = Role.Button, onClick = onClick)
+        modifier.dimmed(!enabled, 0.4f).pressScale(source).clickable(source, null, enabled, role = Role.Button, onClick = onClick)
             .defaultMinSize(minHeight = 40.dp).padding(contentPadding),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) { CompositionLocalProvider(LocalContentColor provides p.accent, LocalTextStyle provides buttonText()) { content() } }
@@ -192,7 +192,7 @@ fun onAccent(accent: Color): Color {
 fun IconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
     val source = remember { MutableInteractionSource() }
     Box(
-        modifier.alpha(if (enabled) 1f else 0.4f).pressScale(source, 1.12f).clickable(source, null, enabled, role = Role.Button, onClick = onClick).size(44.dp),
+        modifier.dimmed(!enabled, 0.4f).pressScale(source, 1.12f).clickable(source, null, enabled, role = Role.Button, onClick = onClick).size(44.dp),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -221,6 +221,12 @@ fun FilledTonalIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, co
 @Composable
 fun ExtendedFloatingActionButton(onClick: () -> Unit, icon: @Composable () -> Unit, text: @Composable () -> Unit, modifier: Modifier = Modifier) =
     Button(onClick, modifier, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)) { icon(); Spacer(Modifier.width(8.dp)); text() }
+
+/**
+ * Contrôle estompé quand il est inactif. Le calque reste en place dans les deux états : `Modifier.alpha(1f)` l'enlève,
+ * et un bouton de matière redevenu actif pouvait alors cesser de se dessiner.
+ */
+fun Modifier.dimmed(on: Boolean, to: Float = 0.45f): Modifier = graphicsLayer { alpha = if (on) to else 1f }
 
 // ---------------------------------------------------------------- Saisie
 
@@ -279,7 +285,7 @@ fun Switch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Mo
     if (p.surface == Surface.SKEUO) { SkeuoSwitch(checked, modifier.then(act)); return }
     val x by animateDpAsState(if (checked) 21.dp else 2.dp, spring(0.8f, Spring.StiffnessMedium), label = "thumb")
     val track by animateColorAsState(if (checked) p.accent else p.foreground.copy(alpha = if (p.isDark) 0.22f else 0.14f), label = "track")
-    Box(modifier.alpha(if (enabled) 1f else 0.45f).then(act).size(61.dp, 28.dp).clip(CircleShape).background(track)) {
+    Box(modifier.dimmed(!enabled, 0.45f).then(act).size(61.dp, 28.dp).clip(CircleShape).background(track)) {
         Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.align(Alignment.CenterStart).size(38.dp, 24.dp).shadow(2.dp, CircleShape).background(Color.White, CircleShape))
     }
 }
@@ -318,7 +324,7 @@ fun Slider(
     val span = (valueRange.endInclusive - from).coerceAtLeast(1e-6f)
     fun snap(f: Float) = from + f.coerceIn(0f, 1f).let { if (steps > 0) Math.round(it * (steps + 1)) / (steps + 1f) else it } * span
     val f = ((value - from) / span).coerceIn(0f, 1f)
-    BoxWithConstraints(modifier.fillMaxWidth().height(40.dp).alpha(if (enabled) 1f else 0.45f), contentAlignment = Alignment.CenterStart) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(40.dp).dimmed(!enabled, 0.45f), contentAlignment = Alignment.CenterStart) {
         val thumb = 38.dp
         val rail = maxWidth - thumb
         val run = with(LocalDensity.current) { rail.toPx() }
@@ -488,7 +494,7 @@ fun DropdownMenuItem(
     text: @Composable () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null, enabled: Boolean = true,
 ) = Row(
-    modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f).clickable(enabled = enabled, onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 18.dp, vertical = 9.dp),
+    modifier.fillMaxWidth().dimmed(!enabled, 0.4f).clickable(enabled = enabled, onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 18.dp, vertical = 9.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     if (leadingIcon != null) Box(Modifier.size(22.dp), Alignment.Center) { leadingIcon() }

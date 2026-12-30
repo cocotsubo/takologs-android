@@ -19,7 +19,7 @@ import java.net.UnknownHostException
 
 // Même serveur que l'app iOS et le site : auth-api.php (compte), journal-api.php (synchro), ai-send.php (TakoAI).
 
-class NetError(val code: String, message: String) : Exception(message)
+class NetError(val code: String, message: String, val status: Int = 0) : Exception(message)
 
 object Http {
     data class Resp(val status: Int, val body: String)
@@ -291,8 +291,6 @@ class AccountStore(private val prefs: Prefs) {
 
 // --- TakoAI (ai-send.php : la clé IA reste côté serveur) ---
 
-data class ChatTurn(val id: String = newId(), val role: String, val content: String)
-
 object AIService {
     fun systemPrompt(digest: String): String = listOf(
         tl(
@@ -308,7 +306,14 @@ object AIService {
 
     suspend fun reply(baseUrl: String, history: List<ChatTurn>, digest: String): String {
         val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt(digest)))
-        history.takeLast(12).forEach { msgs.put(JSONObject().put("role", it.role).put("content", it.content)) }
+        history.takeLast(12).forEach { t ->
+            // La photo part avec la question qui l'accompagne, une seule fois.
+            val content: Any = t.photo?.takeIf { t === history.last() }?.let { jpg ->
+                JSONArray().put(JSONObject().put("type", "text").put("text", t.content))
+                    .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64," + java.util.Base64.getEncoder().encodeToString(jpg))))
+            } ?: t.content
+            msgs.put(JSONObject().put("role", t.role).put("content", content))
+        }
         val r = Http.request("$baseUrl/ai-send.php", body = JSONObject().put("model", "grok-3").put("messages", msgs), timeoutMs = 45_000)
         if (r.status !in 200..299) throw IOException("HTTP ${r.status}")
         val text = JSONObject(r.body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()

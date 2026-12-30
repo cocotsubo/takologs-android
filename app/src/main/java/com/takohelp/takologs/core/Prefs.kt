@@ -247,6 +247,14 @@ class Prefs(context: Context) {
     /** Empreintes des codes de verrouillage, chiffrées comme le jeton. */
     fun secret(key: String): String? = secure.getString(key, null)
     fun setSecret(key: String, v: String?) { secure.edit().apply { if (v == null) remove(key) else putString(key, v) }.commit() }
+    private val _developer = MutableStateFlow(sp.getBoolean("developer", false))
+    /** Espace développeur ouvert depuis TakoAI (voir DevMode). */
+    val developer: StateFlow<Boolean> = _developer
+    fun setDeveloper(on: Boolean) { _developer.value = on; sp.edit().putBoolean("developer", on).apply() }
+    /** Réglages enregistrés, pour l'espace développeur ; tout ce qui touche au compte, aux codes ou au journal est masqué. */
+    fun dump(): String = sp.all.toSortedMap().entries.joinToString("\n") { (k, v) ->
+        k + " = " + if (listOf("token", "pass", "code", "secret", "key", "pin", "account", "profile", "name", "dose", "newsletter", "alias").any { it in k.lowercase() }) "••••" else v.toString().replace('\n', ' ').take(90)
+    }
     /** L'autorisation d'afficher des notifications a déjà été demandée. */
     var askedNotifications: Boolean
         get() = sp.getBoolean("askedNotifications", false)

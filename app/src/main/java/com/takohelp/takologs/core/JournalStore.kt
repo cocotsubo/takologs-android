@@ -82,12 +82,16 @@ class JournalStore(context: Context, private val catalog: Catalog, private val p
         }
     }
 
+    /** Appelé juste avant que le journal affiché change : ce qui parle du vrai journal se retire de l'écran. */
+    var onDisguise: ((Disguise) -> Unit)? = null
+
     /** Remplace le journal affiché. Le vrai est d'abord écrit sur le téléphone ; si l'écriture échoue, rien ne change. */
     fun disguise(to: Disguise): Boolean {
         synchronized(this) {
             if (to == _disguise.value) return true
             if (!flush()) return false
             saveJob?.cancel()
+            onDisguise?.invoke(to)
             _disguise.value = to
             prefs.decoyShown = to == Disguise.DECOY
             file = when (to) { Disguise.NONE -> File(dir, "journal.json"); Disguise.DECOY -> File(dir, "journal-alt.json"); Disguise.DEMO -> null }

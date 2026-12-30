@@ -20,6 +20,10 @@ class FakeSocial {
     class Post(val id: Long, val user: String, val kind: String, val text: String, val payload: String, val photo: String, val at: Long, val likes: MutableSet<String> = HashSet(), var hidden: Boolean = false, var reports: Int = 0)
     /** Code renvoyé à l'envoi d'un message (405 = adresse qui ne sert pas la messagerie). */
     var sendStatus = 200
+    /** Demandes reçues par TakoAI, réponse donnée, et code renvoyé. */
+    val asked = mutableListOf<JSONObject>()
+    var aiAnswer = "Bois de l’eau par petites gorgées, et **reste accompagné**."
+    var aiStatus = 200
     private class Refusal(val status: Int, val code: String) : Exception()
 
     private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
@@ -67,6 +71,11 @@ class FakeSocial {
         log += path
         if (path.endsWith("auth-api.php")) return (members[q["token"]]?.let { JSONObject().put("ok", true).put("user", JSONObject().put("id", it.id).put("email", "test@example.test").put("name", it.name)) } ?: JSONObject().put("ok", true)).toString().toByteArray()
         if (path.endsWith("journal-api.php")) return """{"ok":true,"journal":{"experiences":[],"tolerance":[],"deleted":[]}}""".toByteArray()
+        if (path.endsWith("ai-send.php")) {
+            asked += JSONObject(raw)
+            if (aiStatus != 200) throw Refusal(aiStatus, "")
+            return JSONObject().put("choices", JSONArray().put(JSONObject().put("message", JSONObject().put("content", aiAnswer)))).toString().toByteArray()
+        }
         val me = members[token] ?: throw Refusal(401, "unauthorized")
         val b = if (raw.isEmpty()) JSONObject() else JSONObject(raw)
         val out: Any = when {
