@@ -56,6 +56,8 @@ data class Palette(
     val isDark: Boolean,
     /** Matière des cartes (thèmes complets). */
     val surface: Surface = Surface.GLASS,
+    /** Matière des boutons, champs et barres du thème ; `null` = Liquid Glass. */
+    val fabric: Fabric? = null,
     /** Fond opaque des menus, dialogues et de la barre d'onglets (thèmes complets). */
     val menu: Color? = null,
     /** Teinte du verre (0 à 1), verre transparent et arrondi des cartes choisis dans Mon TakoLogs. */

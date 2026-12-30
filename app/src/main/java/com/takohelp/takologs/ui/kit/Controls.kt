@@ -211,7 +211,7 @@ fun GlassIconButton(
             .clickable(source, null, role = Role.Button, onClickLabel = label, onClick = onClick)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
         contentAlignment = Alignment.Center,
-    ) { CompositionLocalProvider(LocalContentColor provides if (prominent) Color.White else p.foreground) { content() } }
+    ) { CompositionLocalProvider(LocalContentColor provides if (!prominent) p.foreground else if (p.fabric != null) onAccent(tint ?: p.accent) else Color.White) { content() } }
 }
 
 @Composable
@@ -241,7 +241,9 @@ fun OutlinedTextField(
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val edge by animateColorAsState(if (isError) p.danger else if (focused) p.accent else p.foreground.copy(alpha = 0.12f), label = "edge")
-    val shape = RoundedCornerShape(if (p.surface == Surface.GLASS || p.surface == Surface.CLEAR) radius else 8.dp)
+    val shape = RoundedCornerShape(minOf(p.fabric?.corner ?: radius, if (p.surface == Surface.GLASS || p.surface == Surface.CLEAR || p.fabric?.texture != null) radius else 8.dp))
+    // Creusé dans la matière : plus sombre que la carte, avec une ombre en haut.
+    val hollow = p.isDark && p.fabric?.texture != null
     Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (label != null) CompositionLocalProvider(LocalContentColor provides p.secondary, LocalTextStyle provides t.labelMedium) { label() }
         BasicTextField(
@@ -249,7 +251,8 @@ fun OutlinedTextField(
             maxLines, minLines, visualTransformation, interactionSource = source, cursorBrush = SolidColor(p.accent),
         ) { inner ->
             Row(
-                Modifier.clip(shape).background(Color.White.copy(alpha = if (p.isDark) 0.06f else 0.55f)).border(if (focused) 1.6.dp else 0.8.dp, edge, shape)
+                Modifier.clip(shape).background(if (hollow) Color.Black.copy(alpha = 0.34f) else Color.White.copy(alpha = if (p.isDark) 0.06f else 0.55f))
+                    .then(if (hollow) Modifier.background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.3f to Color.Transparent)) else Modifier).border(if (focused) 1.6.dp else 0.8.dp, edge, shape)
                     .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = if (minLines > 1) Alignment.Top else Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -356,23 +359,25 @@ private fun Check(on: Boolean, modifier: Modifier) {
 fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
     val skeuo = p.surface == Surface.SKEUO
-    val shape = if (skeuo) RoundedCornerShape(5.dp) else CircleShape
+    // Rail creusé et pastille en relief dans la matière du thème.
+    val cut = p.fabric?.texture != null
+    val shape = if (skeuo) RoundedCornerShape(5.dp) else RoundedCornerShape(minOf(p.fabric?.corner ?: 100.dp, 100.dp))
     BoxWithConstraints(
-        modifier.fillMaxWidth().height(32.dp).clip(shape)
-            .background(if (skeuo) Color(0xFFEDEDED) else (if (p.isDark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.09f)))
+        modifier.fillMaxWidth().height(if (cut) 36.dp else 32.dp).then(if (cut) Modifier.controlSurface(p, 100.dp, kind = GlassKind.FIELD) else Modifier.clip(shape))
+            .background(if (cut) Color.Transparent else if (skeuo) Color(0xFFEDEDED) else (if (p.isDark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.09f)))
             .then(if (skeuo) Modifier.border(1.dp, Color(0xFF9E9E9E), shape) else Modifier),
     ) {
         val w = maxWidth / options.size.coerceAtLeast(1)
         val x by animateDpAsState(w * selected, spring(0.82f, Spring.StiffnessMediumLow), label = "segment")
         Box(
             Modifier.offset { IntOffset(x.roundToPx(), 0) }.width(w).fillMaxHeight().padding(if (skeuo) 0.dp else 2.dp)
-                .then(if (skeuo) Modifier.background(Brush.verticalGradient(listOf(Color(0xFF5EA3F5), Color(0xFF1A61D6)))) else Modifier.shadow(2.dp, shape).background(if (p.isDark) Color(0xFF6B6B70) else Color.White, shape)),
+                .then(if (cut) Modifier.controlSurface(p, 100.dp) else if (skeuo) Modifier.background(Brush.verticalGradient(listOf(Color(0xFF5EA3F5), Color(0xFF1A61D6)))) else Modifier.shadow(2.dp, shape).background(if (p.isDark) Color(0xFF6B6B70) else Color.White, shape)),
         )
         Row(Modifier.fillMaxWidth().fillMaxHeight()) {
             options.forEachIndexed { i, o ->
                 val s = remember { MutableInteractionSource() }
                 Box(Modifier.weight(1f).fillMaxHeight().clickable(s, null, role = Role.Tab) { onSelect(i) }, contentAlignment = Alignment.Center) {
-                    Text(o, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (skeuo && i == selected) Color.White else if (p.isDark) Color.White else Color.Black,
+                    Text(o, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (cut) (if (i == selected) p.accent else p.foreground) else if (skeuo && i == selected) Color.White else if (p.isDark) Color.White else Color.Black,
                         style = if (skeuo) TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 13.sp) else MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp))
                 }
             }
@@ -432,7 +437,7 @@ fun AlertDialog(
         CompositionLocalProvider(LocalContentColor provides p.foreground, LocalOnGlass provides true) {
             if (icon != null) Box(Modifier.fillMaxWidth(), Alignment.Center) { icon() }
             if (title != null) CompositionLocalProvider(LocalTextStyle provides t.titleMedium) { title() }
-            if (text != null) Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState())) { CompositionLocalProvider(LocalTextStyle provides t.bodyMedium) { text() } }
+            if (text != null) Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()).nestable()) { CompositionLocalProvider(LocalTextStyle provides t.bodyMedium) { text() } }
             CompositionLocalProvider(LocalAlertButtons provides true) {
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (dismissButton != null) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { dismissButton() }
@@ -471,7 +476,7 @@ fun DropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modi
                 transformOrigin = TransformOrigin(if (position.fromRight) 0.9f else 0.1f, if (position.fromTop) 0f else 1f)
             }.padding(12.dp),
         ) {
-            Column(modifier.sizeIn(minWidth = 210.dp, maxWidth = 300.dp).panel(24.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+            Column(modifier.sizeIn(minWidth = 210.dp, maxWidth = 300.dp).panel(24.dp).verticalScroll(rememberScrollState()).nestable().padding(vertical = 8.dp)) {
                 CompositionLocalProvider(LocalContentColor provides LocalPalette.current.foreground, LocalOnGlass provides true) { content() }
             }
         }

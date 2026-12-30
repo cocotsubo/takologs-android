@@ -55,8 +55,8 @@ import com.takohelp.takologs.ui.kit.DropdownMenu
 import com.takohelp.takologs.ui.kit.DropdownMenuItem
 import com.takohelp.takologs.ui.kit.FilledTonalButton
 import com.takohelp.takologs.ui.kit.GlassIconButton
+import com.takohelp.takologs.ui.kit.onAccent
 import com.takohelp.takologs.ui.kit.sf
-import com.takohelp.takologs.ui.liquidGlass
 import kotlinx.coroutines.delay
 
 /** L'heure, rafraîchie à intervalle régulier. */
@@ -102,7 +102,7 @@ fun LiveSessionCard(live: LiveSession, now: Long, modifier: Modifier = Modifier,
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilledTonalButton(onOpen, Modifier.weight(1f)) { Text(tk("home.liveOpen"), style = t.titleSmall) }
-            Button(onAdd, contentPadding = PaddingValues(horizontal = 16.dp)) { TakoGlyph(22.dp, color = Color.White) }
+            Button(onAdd, contentPadding = PaddingValues(horizontal = 16.dp)) { TakoGlyph(22.dp, color = if (p.fabric != null) onAccent(p.accent) else Color.White) }
             GlassIconButton(onNote, size = 40.dp, label = tl("Ajouter une note", "Add a note")) { Icon(sf("square.and.pencil"), null, Modifier.size(20.dp)) }
         }
     }
@@ -127,7 +127,7 @@ fun PinnedLiveSession(live: LiveSession, now: Long, onAdd: () -> Unit, onNote: (
     }
     Box {
         Row(
-            Modifier.fillMaxWidth().liquidGlass(p, 24.dp, p.accent.copy(alpha = 0.18f), GlassKind.BAR).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().controlSurface(p, 24.dp, p.accent.copy(alpha = 0.18f), GlassKind.BAR).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(Modifier.weight(1f).glassClickable(scale = 1f, onLongClick = { menu = true }, onClick = onOpen), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -168,7 +168,7 @@ fun NoLiveSession(last: String?, onAdd: () -> Unit) {
             Box(
                 Modifier.glassClickable(label = tk("fab.add"), scale = 1.06f, onClick = onAdd).size(66.dp, 54.dp).controlSurface(p, 100.dp, p.accent, GlassKind.PROMINENT),
                 contentAlignment = Alignment.Center,
-            ) { TakoGlyph(24.dp, color = Color.White) }
+            ) { TakoGlyph(24.dp, color = if (p.fabric != null) onAccent(p.accent) else Color.White) }
         }
     }
 }

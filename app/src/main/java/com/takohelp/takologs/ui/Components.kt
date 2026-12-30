@@ -68,6 +68,7 @@ import com.takohelp.takologs.core.L10n
 import com.takohelp.takologs.core.fmtNumber
 import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.ui.kit.GlassIconButton
+import com.takohelp.takologs.ui.kit.onAccent
 import kotlin.math.max
 import kotlin.math.min
 
@@ -87,28 +88,6 @@ fun Modifier.fadeIn(reduceMotion: Boolean = false, delayMs: Int = 0): Modifier {
 }
 
 // ---------------------------------------------------------------- Matières
-
-/** Grain de cuir et surpiqûre, mis en cache tant que la carte garde sa taille. */
-private fun Modifier.leather(p: Palette, radius: Dp, tint: Color?, from: Long, to: Long, tintAlpha: Float, stitch: Color, grain: Float, shade: Float): Modifier {
-    val s = RoundedCornerShape(radius)
-    return shadow(6.dp, s, ambientColor = Color.Black.copy(alpha = shade), spotColor = Color.Black.copy(alpha = shade)).clip(s).drawWithCache {
-        val brush = Brush.linearGradient(listOf(Color(from), Color(to)), Offset.Zero, Offset(size.width, size.height))
-        val n = min((size.width * size.height / (90f * density * density)).toInt(), 2500)
-        val dark = Path(); val light = Path()
-        for (i in 0 until n) {
-            val at = Offset(rndf(i, 1) * size.width, rndf(i, 2) * size.height); val r = (1 + rndf(i, 3) * 2.4f) * density
-            (if (rndf(i, 4) > 0.5f) dark else light).addOval(androidx.compose.ui.geometry.Rect(at, Size(r, r * 0.8f)))
-        }
-        val inset = 3.5.dp.toPx()
-        val dash = Stroke(1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
-        onDrawBehind {
-            drawRect(brush)
-            if (tint != null) drawRect(tint.copy(alpha = tintAlpha))
-            drawPath(dark, Color.Black.copy(alpha = 0.18f * grain)); drawPath(light, Color.White.copy(alpha = 0.07f * grain))
-            drawRoundRect(stitch, Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset), CornerRadius(max(0f, radius.toPx() - inset)), dash)
-        }
-    }.padding(5.dp)
-}
 
 private fun DrawScope.ring(color: Color, radius: Float, width: Float, inset: Float = 0f) {
     val i = inset + width / 2
@@ -130,8 +109,9 @@ fun Modifier.cardSurface(p: Palette, radius: Dp, tint: Color? = null): Modifier 
         }.drawWithCache { val px = r.toPx(); onDrawWithContent { drawContent(); border(px) } }
     }
     fun solid(c: Color) = Brush.verticalGradient(listOf(c, c))
+    p.fabric?.takeIf { it.cards }?.let { return fabric(it, p, radius, t).seamPadding(it) }
     return when (p.surface) {
-        Surface.GLASS -> liquidGlass(p, radius, t)
+        Surface.GLASS, Surface.LEATHER, Surface.BLACK_LEATHER -> liquidGlass(p, radius, t)
         Surface.AERO -> liquidGlass(p, minOf(radius, 10.dp), t)
         Surface.FLAT -> plain(14.dp, solid(p.background), 0.25f) { ring(p.foreground, it, 1.5.dp.toPx()) }
         Surface.SKEUO -> {
@@ -141,8 +121,6 @@ fun Modifier.cardSurface(p: Palette, radius: Dp, tint: Color? = null): Modifier 
                 drawRoundRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.9f), 0.5f to Color.Transparent), Offset(density * 1.5f, density * 1.5f), Size(size.width - 3 * density, size.height - 3 * density), CornerRadius(max(0f, it - 1.5f * density)), style = Stroke(density))
             })
         }
-        Surface.LEATHER -> leather(p, radius, t, 0xFF7A4120, 0xFF55290F, 0.22f, Color(0xBFF3D9A8), 0.5f, 0.45f)
-        Surface.BLACK_LEATHER -> leather(p, radius, t, 0xFF2E2B29, 0xFF121110, 0.18f, Color(0x99E6DFD3), 0.55f, 0.6f)
         Surface.SYSTEM -> plain(12.dp, solid(if (p.isDark) Color(0xFF1C1C1E) else Color.White), 0.14f) {}
         Surface.PIXEL -> drawBehind { val d = 3.dp.toPx(); drawRoundRect(Color.Black, Offset(d, d), size, CornerRadius(minOf(radius, 5.dp).toPx())) }
             .then(plain(5.dp, solid(Color.White), 0.14f) { ring(Color.Black, it, 2.dp.toPx()) })
@@ -159,8 +137,9 @@ fun Modifier.cardSurface(p: Palette, radius: Dp, tint: Color? = null): Modifier 
     }
 }
 
-/** Boutons, puces et capsules : toujours en verre, quel que soit le thème (comme `glassEffect` sur iOS). */
-fun Modifier.controlSurface(p: Palette, radius: Dp, tint: Color? = null, kind: GlassKind = GlassKind.CONTROL): Modifier = liquidGlass(p, radius, tint, kind)
+/** Boutons, puces, champs et barres : dans la matière du thème, sinon en verre. */
+fun Modifier.controlSurface(p: Palette, radius: Dp, tint: Color? = null, kind: GlassKind = GlassKind.CONTROL): Modifier =
+    p.fabric?.let { fabric(it, p, radius, tint, kind) } ?: liquidGlass(p, radius, tint, kind)
 
 @Composable
 fun TakoCard(
@@ -216,7 +195,7 @@ fun CardTitle(text: String, icon: ImageVector? = null, trailing: @Composable () 
 fun TakoChip(text: String, selected: Boolean = false, color: Color? = null, icon: ImageVector? = null, onClick: (() -> Unit)? = null) {
     val p = LocalPalette.current
     val c = color ?: p.accent
-    val ink = if (selected) Color.White else color ?: p.foreground
+    val ink = if (selected) (if (p.fabric != null) onAccent(c) else Color.White) else color ?: p.foreground
     Row(
         (if (onClick != null) Modifier.glassClickable(scale = 1.05f, onClick = onClick) else Modifier)
             .controlSurface(p, 100.dp, if (selected) c.copy(alpha = 0.85f) else null, if (selected) GlassKind.PROMINENT else GlassKind.CONTROL)

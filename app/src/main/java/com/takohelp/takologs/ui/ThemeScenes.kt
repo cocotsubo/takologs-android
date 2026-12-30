@@ -1,5 +1,6 @@
 package com.takohelp.takologs.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -23,8 +24,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.takohelp.takologs.R
 import com.takohelp.takologs.ui.PixelArt.pixels
 import kotlin.math.PI
 import kotlin.math.cos
@@ -47,6 +51,11 @@ private fun hf(i: Int, salt: Int) = h(i, salt).toFloat()
 /** Décor d'un thème, dessiné une seule fois dans une image. */
 @Composable
 fun ThemeScene(scene: Scene, reduceMotion: Boolean) {
+    if (scene == Scene.SILK) {
+        // Soie noire et courbe argentée du logo : une image, un peu assombrie pour que le texte posé dessus se lise.
+        Image(painterResource(R.drawable.silk), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.72f)
+        return
+    }
     // Rétro 1 bit : le décor, un peu plus grand que l'écran, glisse lentement (aller-retour en 96 s).
     val t = rememberClock(scene == Scene.RETRO && !reduceMotion)
     val (gw, gh) = if (scene == Scene.RETRO) 1.3f to 1.18f else 1f to 1f

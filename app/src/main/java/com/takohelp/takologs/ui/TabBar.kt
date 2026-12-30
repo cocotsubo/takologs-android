@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -163,7 +164,9 @@ private fun Tabs(items: List<TabItem>, selected: Int, width: Dp, onSelect: (Int)
         Box(
             Modifier.offset { androidx.compose.ui.unit.IntOffset(x.roundToPx(), 0) }.width(w).fillMaxHeight().padding(vertical = 4.dp)
                 .graphicsLayer { scaleX = 1 + 0.06f * lift; scaleY = 1 + 0.12f * lift }
-                .background(if (p.isDark) Color.White.copy(alpha = 0.14f) else lerp(Color.Black, p.accent, 0.35f).copy(alpha = 0.115f), CircleShape),
+                // Dans une barre en cuir ou en métal, l'onglet choisi est creusé dans la matière ; sur le verre, c'est une pastille claire.
+                .then(if (p.fabric?.texture != null) Modifier.controlSurface(p, 100.dp, kind = GlassKind.FIELD)
+                else Modifier.background(if (p.isDark) Color.White.copy(alpha = 0.14f) else lerp(Color.Black, p.accent, 0.35f).copy(alpha = 0.115f), RoundedCornerShape(minOf(p.fabric?.corner ?: 100.dp, 100.dp)))),
         )
         items.forEachIndexed { i, t ->
             val on = i == hover

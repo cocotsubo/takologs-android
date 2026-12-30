@@ -15,7 +15,7 @@ enum class Surface { GLASS, FLAT, SKEUO, LEATHER, SYSTEM, AERO, BLACK_LEATHER, P
 enum class Particles { SNOW, HEARTS, BUBBLES, EMBERS, STARS, GLITTER, NEON_DUST, GOLD_DUST, CRYSTALS, CODE_RAIN, RAINBOW, SMOKE, PSYCHE, NEON_BITS, PIXEL_ICONS }
 
 /** Décor fixe dessiné derrière l'app, une seule fois. */
-enum class Scene { SUNSET, GOLD, DESERT, CODE, PRIDE, SPACE, SNOWFIELD, PSY, WEED, CYBER, LEATHER, PINSTRIPE, DRANK, AERO, DUNES, FIRE, BLACK_LEATHER, RACING, DUSK, BLISS, RETRO, LEOPARD, ENCYCLO, ARCHIVES, FUTUR }
+enum class Scene { SUNSET, GOLD, DESERT, CODE, PRIDE, SPACE, SNOWFIELD, PSY, WEED, CYBER, LEATHER, PINSTRIPE, DRANK, AERO, DUNES, FIRE, BLACK_LEATHER, RACING, DUSK, BLISS, RETRO, LEOPARD, ENCYCLO, ARCHIVES, FUTUR, SILK }
 
 /**
  * Thèmes complets, repris tels quels de l'app iOS (Core/FantasyThemes.swift) : palette, particules, décor,
@@ -73,7 +73,7 @@ class FantasyTheme(
             blob1 = blob(0, if (d) 0.55f else 0.45f), blob2 = blob(1, if (d) 0.45f else 0.40f), blob3 = blob(2, if (d) 0.45f else 0.35f),
             good = (if (d) Color(0xFF4DB873) else Color(0xFF2F7D51)).legible(seen), warn = (if (d) Color(0xFFF2B338) else Color(0xFF9A6A0C)).legible(seen),
             danger = (if (d) Color(0xFFF26B60) else Color(0xFFBF392F)).legible(seen),
-            isDark = d, surface = surface,
+            isDark = d, surface = surface, fabric = fabricOf(id, d),
             menu = if (d) lerp(bg, Color.White, 0.10f) else lerp(bg, Color.White, 0.55f),
         )
     }
@@ -88,7 +88,8 @@ class FantasyTheme(
             }
         }
 
-        const val DEFAULT = "camel"
+        /** Cuir noir, beige et soie noire : la tenue de TakoLogs depuis la 60.2. */
+        const val DEFAULT = "cuirnoir"
 
         val entries: List<FantasyTheme> = listOf(
             FantasyTheme("noel", "Noël", "Christmas", "🎄", "IconNoel", "architect",
@@ -145,8 +146,8 @@ class FantasyTheme(
                 0xFFD2AB7C, 0xFFA27843, 0xFF1C1712, 0xFFFFFDF8, 0xFF3A2C1C, listOf(0xFFEFE2CC, 0xFFE2CFAE, 0xFFFFF6E6), scene = Scene.DUNES, forceLight = true, noAurora = true),
             FantasyTheme("feu", "Feu", "Fire", "🔥", "IconFire", "reader",
                 0xFFFF7A2F, 0xFFD9430F, 0xFF140603, 0xFFFFF1E8, 0xFF3B0F05, listOf(0xFFFF3D00, 0xFFFF9A1F, 0xFF7A0C00), particles = Particles.EMBERS, scene = Scene.FIRE, forceDark = true),
-            FantasyTheme("cuirnoir", "Cuir noir", "Black leather", "🖤", "IconLeatherBlack", "completionist",
-                0xFFD6B98A, 0xFF8C6A3A, 0xFF0C0B0A, 0xFFEFEAE2, 0xFF1A1714, listOf(0xFF2B2826, 0xFF151312, 0xFF3A3633), scene = Scene.BLACK_LEATHER, surface = Surface.BLACK_LEATHER, forceDark = true, noAurora = true, noMolecules = true),
+            FantasyTheme("cuirnoir", "Cuir noir", "Black leather", "🖤", "IconLeatherBlack", null,
+                0xFFD6B98A, 0xFF8C6A3A, 0xFF0C0B0A, 0xFFEFEAE2, 0xFF1A1714, listOf(0xFF2B2826, 0xFF151312, 0xFF3A3633), scene = Scene.SILK, surface = Surface.BLACK_LEATHER, forceDark = true, noAurora = true, noMolecules = true),
             FantasyTheme("developpeur", "Développeur", "Developer", "🧑‍💻", "IconDeveloper", "explorer",
                 0xFF4FD6D6, 0xFF1D8A91, 0xFF0B0C0C, 0xFFE8EEEE, 0xFF121A1A, listOf(0xFF1F2A2B, 0xFF111415, 0xFF233536), scene = Scene.BLACK_LEATHER, surface = Surface.BLACK_LEATHER, forceDark = true, noAurora = true, noMolecules = true),
             FantasyTheme("bolide", "Bolide", "Racer", "🏎️", "IconRacer", "off-1",

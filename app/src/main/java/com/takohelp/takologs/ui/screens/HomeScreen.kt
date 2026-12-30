@@ -200,7 +200,8 @@ private fun LiveBanner() {
     LaunchedEffect(Unit) { LiveConfig.refresh() }
     val cfg = c ?: return
     @Composable fun row(icon: ImageVector, text: String, color: Color, link: String?, close: (() -> Unit)?) = Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.14f)).then(if (link != null) Modifier.glassClickable { openLink(ctx, link) } else Modifier).padding(14.dp),
+        Modifier.fillMaxWidth().then(if (link != null) Modifier.glassClickable { openLink(ctx, link) } else Modifier)
+            .then(if (p.fabric != null) Modifier.cardSurface(p, 18.dp, color.copy(alpha = 0.10f)) else Modifier.clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.14f))).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(icon, null, Modifier.size(21.dp), tint = color)
@@ -277,7 +278,7 @@ private fun HomeContacts(nav: NavHostController) {
         }
         EdgeRow(spacing = 14.dp) {
             people.forEach { c ->
-                Column(Modifier.width(64.dp).glassClickable(scale = 1.05f, onLongClick = { menu = c.id }) { nav.navigate("messages/${c.id}") }, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                Column(Modifier.width(64.dp).glassClickable(scale = 1.05f, onLongClick = { menu = c.id }) { nav.navigate("messages/${Uri.encode(c.id)}") }, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                     Box {
                         ContactAvatar(c, 54.dp)
                         val n = unread[c.id] ?: 0

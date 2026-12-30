@@ -168,8 +168,8 @@ fun Modifier.appGround(active: Boolean = true): Modifier {
 
 // ---------------------------------------------------------------- Réglages du verre
 
-/** Épaisseur du verre : carte, bouton posé sur une page, barre flottante, bouton teinté plein. */
-enum class GlassKind { CARD, CONTROL, BAR, PROMINENT }
+/** Usage de la surface : carte, bouton posé sur une page, barre flottante, bouton teinté plein, champ de saisie (creusé dans la matière des thèmes qui en ont une). */
+enum class GlassKind { CARD, CONTROL, BAR, PROMINENT, FIELD }
 
 /** Blanc légèrement teinté par une couleur, comme le voile du verre d'iOS (mesuré sur les captures de l'app). */
 private fun tintedWhite(c: Color, k: Float): Color {

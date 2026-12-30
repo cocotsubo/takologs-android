@@ -100,6 +100,8 @@ class BubbleShape(private val mine: Boolean, private val tail: Boolean) : Shape 
 @Composable
 fun Modifier.chatSurface(shape: Shape, tint: Color? = null): Modifier {
     val p = LocalPalette.current
+    // Bulles et boutons taillés dans la matière du thème.
+    p.fabric?.takeIf { it.texture != null }?.let { return fabric(it, p, 100.dp, tint, if (tint != null) GlassKind.PROMINENT else GlassKind.CONTROL, shape) }
     val fill = tint ?: when (p.surface) {
         Surface.PIXEL, Surface.WIKI -> Color.White
         Surface.ARCHIVE -> Color(0xFF1F1910)

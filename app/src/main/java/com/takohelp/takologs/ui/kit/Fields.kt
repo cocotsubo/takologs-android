@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.takohelp.takologs.core.fmtNumber
 import com.takohelp.takologs.core.tl
+import com.takohelp.takologs.ui.GlassKind
 import com.takohelp.takologs.ui.LocalPalette
 import com.takohelp.takologs.ui.controlSurface
 import com.takohelp.takologs.ui.glassClickable
@@ -44,12 +45,12 @@ fun GlassField(
     val p = LocalPalette.current
     val style = MaterialTheme.typography.bodyLarge
     Row(
-        modifier.fillMaxWidth().controlSurface(p, radius, tint).padding(horizontal = horizontal, vertical = vertical),
+        modifier.fillMaxWidth().controlSurface(p, radius, tint, GlassKind.FIELD).padding(horizontal = horizontal, vertical = vertical),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(icon, null, Modifier.size(20.dp), tint = p.accent)
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(placeholder, style = style, color = p.foreground.copy(alpha = 0.34f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (value.isEmpty()) Text(placeholder, style = style, color = p.foreground.copy(alpha = if (p.fabric?.texture != null) 0.56f else 0.42f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicTextField(
                 value, onValueChange, Modifier.fillMaxWidth().semantics { contentDescription = placeholder }, textStyle = style.copy(color = p.foreground), singleLine = true, cursorBrush = SolidColor(p.accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = imeAction), keyboardActions = KeyboardActions { onSubmit() },

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.takohelp.takologs.ui.FantasyTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -16,7 +17,7 @@ data class Settings(
     /** Teinte 0…360 ; -1 = mono. */
     val hue: Float = 36f,
     /** Thème complet (« retro », « leopard »…) ; vide = teinte simple. */
-    val fantasy: String = "camel",
+    val fantasy: String = FantasyTheme.DEFAULT,
     /** Icône de l'app assortie au thème complet. */
     val themeIcon: Boolean = false,
     /** Icône choisie hors thème : vide = classique, sinon un nom de `AppIcons.free`. */
@@ -54,6 +55,8 @@ data class Settings(
     val alerts: Alerts = Alerts(),
     val lock: LockPrefs = LockPrefs(),
 )
+
+private const val LEATHER_DEFAULT = "defaultLeather"
 
 class Prefs(context: Context) {
     private val sp: SharedPreferences = context.getSharedPreferences("takologs", Context.MODE_PRIVATE)
@@ -115,14 +118,16 @@ class Prefs(context: Context) {
     ).also { L10n.decimals = it.more.maxDecimals; if (it.language.isNotEmpty()) L10n.choose(it.language) }
 
     /**
-     * Camel est le thème de l'app iPhone. Une installation existante restée sur la teinte d'origine y passe une seule fois ;
-     * un thème ou une teinte choisis à la main ne bougent pas.
+     * Cuir noir est la tenue de l'app depuis la 60.2. Une installation restée sur l'apparence d'origine (teinte sable, puis Camel) y passe
+     * une seule fois ; un thème, une teinte, un accent ou un fond choisis à la main ne bougent pas.
      */
     private fun startingTheme(): String {
         val saved = sp.getString("fantasy", null)
-        if (sp.getBoolean("defaultCamel", false)) return saved ?: "camel"
-        val theme = if (saved.isNullOrEmpty() && sp.getFloat("hue", 36f) == 36f) "camel" else saved.orEmpty()
-        sp.edit().putBoolean("defaultCamel", true).putString("fantasy", theme).apply()
+        if (sp.getBoolean(LEATHER_DEFAULT, false)) return saved ?: FantasyTheme.DEFAULT
+        val look = runCatching { Look.from(JSONObject(sp.getString("look", "{}")!!)) }.getOrDefault(Look())
+        val untouched = look.accent.isEmpty() && look.wallpaper == 0L && if (saved.isNullOrEmpty()) sp.getFloat("hue", 36f) == 36f && !sp.getBoolean("defaultCamel", false) else saved == "camel"
+        val theme = if (untouched) FantasyTheme.DEFAULT else saved.orEmpty()
+        sp.edit().putBoolean(LEATHER_DEFAULT, true).putBoolean("defaultCamel", true).putString("fantasy", theme).apply()
         return theme
     }
 

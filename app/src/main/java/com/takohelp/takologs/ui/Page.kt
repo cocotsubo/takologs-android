@@ -77,10 +77,15 @@ val LocalBottomBar = compositionLocalOf<Dp?> { null }
 private val BAR = 54.dp
 
 /** Le contenu s'efface en douceur sous la barre du haut (« scroll edge effect » d'iOS 26). */
-private fun Modifier.scrollEdge(top: Dp) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+private fun Modifier.scrollEdge(top: Dp, foot: Dp?) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
     drawContent()
     val h = top.toPx()
     drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.18f), 0.80f to Color.Black.copy(alpha = 0.80f), 1f to Color.Black, startY = 0f, endY = h), size = Size(size.width, h), blendMode = BlendMode.DstIn)
+    // Barres opaques (cuir, métal, papier…) : le contenu s'efface aussi derrière elles, au lieu d'être coupé net.
+    if (foot != null) {
+        val from = size.height - foot.toPx() - 6.dp.toPx(); val fade = 46.dp.toPx()
+        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), from, from + fade), Offset(0f, from), Size(size.width, size.height - from), blendMode = BlendMode.DstIn)
+    }
 }
 
 /** Bouton texte de la barre du haut d'une feuille (« Annuler », « Enregistrer »). */
@@ -120,7 +125,7 @@ fun TakoScreen(
     var pinned by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().scrollEdge(top).glassSource(source)) {
+        Box(Modifier.fillMaxSize().scrollEdge(top, LocalBottomBar.current?.takeIf { LocalPalette.current.fabric != null }).glassSource(source)) {
             CompositionLocalProvider(LocalPage provides page, LocalPageInsets provides PaddingValues(top = top + if (header != null && !large) pinned else 0.dp, bottom = bottom)) { content(Modifier) }
         }
         CompositionLocalProvider(LocalGlassContent provides listOf(source)) {
