@@ -80,8 +80,8 @@ class Fabric(
     val gloss: Float = 0f,
     /** Relief : arête claire en haut, creux sombre pour les champs. */
     val bevel: Float = 1f,
-    /** Couleur des barres quand elle diffère de celle des boutons. */
-    val bar: Color? = null,
+    /** Couleur des barres, des boutons et des champs quand elle diffère de celle des cartes. */
+    val bar: Color? = null, val control: Color? = null, val field: Color? = null,
     /** Vrai : les cartes aussi. Faux : elles gardent leur propre matière. */
     val cards: Boolean = false,
 )
@@ -177,7 +177,7 @@ fun Modifier.fabric(f: Fabric, p: Palette, radius: Dp, tint: Color? = null, kind
     if (full) { top = if (f.texture == null && f.gloss == 0f) dye else lerp(dye, Color.White, 0.12f); bottom = if (f.texture == null && f.gloss == 0f) dye else lerp(dye, Color.Black, 0.20f) }
     else if (kind == GlassKind.CONTROL && f.bevel > 0f && dark) { top = lerp(top, Color.White, 0.07f); bottom = lerp(bottom, Color.White, 0.045f) }
     else if (sunk && f.texture != null) { top = lerp(top, Color.Black, if (dark) 0.46f else 0.05f); bottom = lerp(bottom, Color.Black, if (dark) 0.22f else 0f) }
-    if (kind == GlassKind.BAR && f.bar != null) { top = f.bar; bottom = f.bar }
+    when (kind) { GlassKind.BAR -> f.bar; GlassKind.CONTROL -> f.control; GlassKind.FIELD -> f.field; else -> null }?.let { top = it; bottom = it }
     val fill = Brush.verticalGradient(listOf(top, bottom))
     // Une couleur pleine reçue comme teinte est ramenée à une teinte légère.
     val wash = if (full) null else tint?.let { if (it.alpha > 0.95f) it.copy(alpha = 0.20f) else it.copy(alpha = it.alpha * 0.75f) }

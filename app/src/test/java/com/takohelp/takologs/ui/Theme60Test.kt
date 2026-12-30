@@ -117,3 +117,29 @@ abstract class ThemeShots(private val half: Int) : DemoTest() {
 }
 @RunWith(AndroidJUnit4::class) class ThemeShotsA : ThemeShots(0)
 @RunWith(AndroidJUnit4::class) class ThemeShotsB : ThemeShots(1)
+
+/** Thème Android : composants Material 3 Expressive, couleurs du téléphone, clair et sombre. */
+@RunWith(AndroidJUnit4::class)
+class AndroidThemeTest : DemoTest() {
+    private fun look(night: Boolean) = app.prefs.update { it.copy(fantasy = "android", appearance = if (night) "dark" else "light") }
+    private fun pages(suffix: String) = launch { sc ->
+        shot("61-android-accueil-$suffix")
+        page(sc, "more"); shot("61-android-plus-$suffix")
+        page(sc, "display"); shot("61-android-reglages-$suffix")
+        page(sc, "takoai"); shot("61-android-takoai-$suffix")
+        page(sc, "session/" + app.journal.experiences.first().id); shot("61-android-session-$suffix")
+        page(sc, "add?exp=&slug=caffeine"); shot("61-android-ajout-$suffix")
+    }
+    @Test fun light() { look(false); pages("clair") }
+    @Test fun dark() { look(true); pages("sombre") }
+
+    /** Texte lisible sur chaque fond, avec n'importe quelle couleur d'accent. */
+    @Test fun readableWithAnyAccent() = listOf(null, "#FF0000", "#FFEE00", "#0033FF", "#777777", "#B48EFF").forEach { a ->
+        listOf(true, false).forEach { d ->
+            val c = androidPalette(a?.let { parseHex(it) }, d).scheme!!
+            fun ratio(x: Color, y: Color): Float { val l = x.luminance() + 0.05f; val m = y.luminance() + 0.05f; return maxOf(l, m) / minOf(l, m) }
+            listOf(c.onSurface to c.surface, c.onSurface to c.surfaceContainerHighest, c.onSurfaceVariant to c.surfaceContainerHigh, c.onPrimary to c.primary, c.onSecondaryContainer to c.secondaryContainer, c.onPrimaryContainer to c.primaryContainer)
+                .forEachIndexed { i, (x, y) -> org.junit.Assert.assertTrue("$a sombre=$d paire $i : ${ratio(x, y)}", ratio(x, y) >= 4.5f) }
+        }
+    }
+}

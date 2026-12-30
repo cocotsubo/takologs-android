@@ -2,8 +2,11 @@ package com.takohelp.takologs.ui
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -64,6 +67,8 @@ data class Palette(
     val glassTint: Float = 0.35f,
     val clearGlass: Boolean = false,
     val radius: Dp = 26.dp,
+    /** Nuancier Material complet du thème Android ; les autres thèmes en déduisent un de leur accent. */
+    val scheme: ColorScheme? = null,
 ) {
     /** Fond presque opaque des menus, feuilles et dialogues. */
     val panel: Color get() = menu ?: lerp(background, Color.White, if (isDark) 0.10f else 0.55f)
@@ -116,7 +121,13 @@ fun makePalette(hue: Float, dark: Boolean, look: Look = Look()): Palette {
 fun palette(s: Settings, wanted: Boolean): Palette {
     val theme = FantasyTheme.find(s.fantasy)
     val look = s.look
-    val base = theme?.palette(wanted)?.let { if (look.accent.isEmpty()) it else it.copy(accent = parseHex(look.accent)) } ?: makePalette(s.hue, wanted, look)
+    val base = when {
+        theme == null -> makePalette(s.hue, wanted, look)
+        look.accent.isEmpty() -> theme.palette(wanted)
+        // Le thème Android recompose toutes ses couleurs à partir de l'accent.
+        theme.surface == Surface.EXPRESSIVE -> androidPalette(parseHex(look.accent), wanted)
+        else -> theme.palette(wanted).copy(accent = parseHex(look.accent))
+    }
     return base.copy(
         secondary = if (s.more.highContrast) base.foreground.copy(alpha = 0.86f) else base.secondary,
         glassTint = look.glassTint, clearGlass = look.clearGlass, radius = look.radius.dp,
@@ -194,7 +205,7 @@ fun TakoTheme(settings: Settings, content: @Composable () -> Unit) {
         }
     }
     val panel = p.panel
-    val scheme = if (dark) darkColorScheme(
+    val scheme = p.scheme ?: if (dark) darkColorScheme(
         primary = p.accent, onPrimary = p.background, background = p.background, onBackground = p.foreground,
         surface = panel, onSurface = p.foreground, surfaceVariant = p.card, onSurfaceVariant = p.secondary,
         secondary = p.accent, error = p.danger, surfaceContainer = panel, surfaceContainerHigh = panel, surfaceContainerLow = panel,
@@ -210,8 +221,7 @@ fun TakoTheme(settings: Settings, content: @Composable () -> Unit) {
     val zoom = TEXT_SCALE[settings.more.textSize] ?: 1f
     val typo = remember(fantasy, heavy, zoom) { typography(fantasy?.font ?: Josefin, heavy, zoom) }
     CompositionLocalProvider(LocalPalette provides p) {
-        MaterialTheme(colorScheme = scheme, typography = typo) {
-            CompositionLocalProvider(LocalContentColor provides p.foreground, content = content)
-        }
+        val inked: @Composable () -> Unit = { CompositionLocalProvider(LocalContentColor provides p.foreground, content = content) }
+        if (p.surface == Surface.EXPRESSIVE) MaterialExpressiveTheme(scheme, MotionScheme.expressive(), typography = typo, content = inked) else MaterialTheme(scheme, typography = typo, content = inked)
     }
 }

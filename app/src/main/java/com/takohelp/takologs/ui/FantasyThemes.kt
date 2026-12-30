@@ -9,13 +9,13 @@ import androidx.compose.ui.text.font.FontFamily
 import com.takohelp.takologs.core.tl
 
 /** Matière des cartes : `GLASS` = Liquid Glass ; les autres remplacent le verre dans toute l'app. */
-enum class Surface { GLASS, FLAT, SKEUO, LEATHER, SYSTEM, AERO, BLACK_LEATHER, PIXEL, WIKI, ARCHIVE, CLEAR }
+enum class Surface { GLASS, FLAT, SKEUO, LEATHER, SYSTEM, AERO, BLACK_LEATHER, PIXEL, WIKI, ARCHIVE, CLEAR, EXPRESSIVE }
 
 /** Particules animées par-dessus le fond. */
 enum class Particles { SNOW, HEARTS, BUBBLES, EMBERS, STARS, GLITTER, NEON_DUST, GOLD_DUST, CRYSTALS, CODE_RAIN, RAINBOW, SMOKE, PSYCHE, NEON_BITS, PIXEL_ICONS }
 
 /** Décor fixe dessiné derrière l'app, une seule fois. */
-enum class Scene { SUNSET, GOLD, DESERT, CODE, PRIDE, SPACE, SNOWFIELD, PSY, WEED, CYBER, LEATHER, PINSTRIPE, DRANK, AERO, DUNES, FIRE, BLACK_LEATHER, RACING, DUSK, BLISS, RETRO, LEOPARD, ENCYCLO, ARCHIVES, FUTUR, SILK }
+enum class Scene { SUNSET, GOLD, DESERT, CODE, PRIDE, SPACE, SNOWFIELD, PSY, WEED, CYBER, LEATHER, PINSTRIPE, DRANK, AERO, DUNES, FIRE, BLACK_LEATHER, RACING, DUSK, BLISS, RETRO, LEOPARD, ENCYCLO, ARCHIVES, FUTUR, SILK, MESH }
 
 /**
  * Thèmes complets, repris tels quels de l'app iOS (Core/FantasyThemes.swift) : palette, particules, décor,
@@ -45,7 +45,8 @@ class FantasyTheme(
 
     private val light by lazy { build(false) }
     private val dark by lazy { build(true) }
-    fun palette(wanted: Boolean): Palette = if (isDark(wanted)) dark else light
+    /** Le thème Android suit le fond d'écran du téléphone : ses couleurs sont relues à chaque fois. */
+    fun palette(wanted: Boolean): Palette = if (surface == Surface.EXPRESSIVE) androidPalette(null, wanted) else if (isDark(wanted)) dark else light
 
     private fun build(d: Boolean): Palette {
         val bg = Color(if (d) bgDark else bgLight)
@@ -149,6 +150,8 @@ class FantasyTheme(
                 0xFFFF7A2F, 0xFFD9430F, 0xFF140603, 0xFFFFF1E8, 0xFF3B0F05, listOf(0xFFFF3D00, 0xFFFF9A1F, 0xFF7A0C00), particles = Particles.EMBERS, scene = Scene.FIRE, forceDark = true),
             FantasyTheme("cuirnoir", "Cuir noir", "Black leather", "🖤", "IconLeatherBlack", null,
                 0xFFD6B98A, 0xFF8C6A3A, 0xFF0C0B0A, 0xFFEFEAE2, 0xFF1A1714, listOf(0xFF2B2826, 0xFF151312, 0xFF3A3633), scene = Scene.SILK, surface = Surface.BLACK_LEATHER, forceDark = true, noAurora = true, noMolecules = true),
+            FantasyTheme("android", "Android", "Android", "🤖", "AppIcon", null,
+                0xFF9ED6A0, 0xFF2E6B3A, 0xFF101510, 0xFFF6FBF1, 0xFF181D17, listOf(0xFF6FCF8A, 0xFF7FB6FF, 0xFFC9A6FF), scene = Scene.MESH, surface = Surface.EXPRESSIVE, noAurora = true, noMolecules = true, font = FontFamily.Default),
             FantasyTheme("developpeur", "Développeur", "Developer", "🧑‍💻", "IconDeveloper", "explorer",
                 0xFF4FD6D6, 0xFF1D8A91, 0xFF0B0C0C, 0xFFE8EEEE, 0xFF121A1A, listOf(0xFF1F2A2B, 0xFF111415, 0xFF233536), scene = Scene.BLACK_LEATHER, surface = Surface.BLACK_LEATHER, forceDark = true, noAurora = true, noMolecules = true),
             FantasyTheme("bolide", "Bolide", "Racer", "🏎️", "IconRacer", "off-1",

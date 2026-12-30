@@ -51,6 +51,7 @@ private fun hf(i: Int, salt: Int) = h(i, salt).toFloat()
 /** Décor d'un thème, dessiné une seule fois dans une image. */
 @Composable
 fun ThemeScene(scene: Scene, reduceMotion: Boolean) {
+    if (scene == Scene.MESH) { AndroidMesh(LocalPalette.current); return }
     if (scene == Scene.SILK) {
         // Soie noire et courbe argentée du logo : une image, un peu assombrie pour que le texte posé dessus se lise.
         Image(painterResource(R.drawable.silk), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.72f)

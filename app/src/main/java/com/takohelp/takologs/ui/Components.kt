@@ -111,7 +111,7 @@ fun Modifier.cardSurface(p: Palette, radius: Dp, tint: Color? = null): Modifier 
     fun solid(c: Color) = Brush.verticalGradient(listOf(c, c))
     p.fabric?.takeIf { it.cards }?.let { return fabric(it, p, radius, t).seamPadding(it) }
     return when (p.surface) {
-        Surface.GLASS, Surface.LEATHER, Surface.BLACK_LEATHER -> liquidGlass(p, radius, t)
+        Surface.GLASS, Surface.LEATHER, Surface.BLACK_LEATHER, Surface.EXPRESSIVE -> liquidGlass(p, radius, t)
         Surface.AERO -> liquidGlass(p, minOf(radius, 10.dp), t)
         Surface.FLAT -> plain(14.dp, solid(p.background), 0.25f) { ring(p.foreground, it, 1.5.dp.toPx()) }
         Surface.SKEUO -> {

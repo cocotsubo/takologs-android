@@ -110,6 +110,7 @@ fun Modifier.chatSurface(shape: Shape, tint: Color? = null): Modifier {
         Surface.FLAT, Surface.SKEUO -> p.card
         Surface.LEATHER -> Color(0xFF5B2E13)
         Surface.BLACK_LEATHER -> Color(0xFF232120)
+        Surface.EXPRESSIVE -> p.card
         Surface.GLASS, Surface.AERO -> if (p.isDark) (p.menu ?: hslLift(p.background)).copy(alpha = 0.94f) else Color.White.copy(alpha = 0.92f)
     }
     val line = when (p.surface) {
@@ -119,7 +120,7 @@ fun Modifier.chatSurface(shape: Shape, tint: Color? = null): Modifier {
         Surface.SKEUO -> Color(0xFFA7B0BB)
         Surface.LEATHER -> Color(0x80F3D9A8)
         Surface.BLACK_LEATHER -> Color(0x66E6DFD3)
-        Surface.SYSTEM -> Color.Transparent
+        Surface.SYSTEM, Surface.EXPRESSIVE -> Color.Transparent
         Surface.GLASS, Surface.AERO -> Color.White.copy(alpha = if (p.isDark) 0.10f else 0.5f)
     }
     val base = if (p.surface == Surface.GLASS) shadow(1.5.dp, shape, ambientColor = Color(0x22000000), spotColor = Color(0x33000000)) else this

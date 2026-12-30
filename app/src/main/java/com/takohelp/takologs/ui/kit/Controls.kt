@@ -52,6 +52,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Button as MaterialButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.FilledTonalButton as MaterialTonalButton
+import androidx.compose.material3.IconButton as MaterialIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.Slider as MaterialSlider
+import androidx.compose.material3.Switch as MaterialSwitch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextButton as MaterialTextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -85,6 +99,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -112,13 +127,16 @@ import com.takohelp.takologs.core.tl
 import com.takohelp.takologs.ui.GlassKind
 import com.takohelp.takologs.ui.LocalOnGlass
 import com.takohelp.takologs.ui.LocalPalette
+import com.takohelp.takologs.ui.Palette
 import com.takohelp.takologs.ui.Surface
 import com.takohelp.takologs.ui.cardSurface
 import com.takohelp.takologs.ui.controlSurface
 import com.takohelp.takologs.ui.pressScale
 
 // Commandes de l'app au style d'iOS 26. Elles portent les mêmes noms et paramètres que celles de Material :
-// un écran change d'apparence en changeant seulement ses imports.
+// un écran change d'apparence en changeant seulement ses imports. Sous le thème Android, ce sont les vraies.
+
+private val Palette.expressive: Boolean get() = surface == Surface.EXPRESSIVE
 
 /** Dans une boîte d'alerte, les boutons texte deviennent des capsules côte à côte. */
 private val LocalAlertButtons = staticCompositionLocalOf { false }
@@ -147,7 +165,8 @@ fun Button(
     contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 8.dp), content: @Composable RowScope.() -> Unit,
 ) {
     val p = LocalPalette.current
-    Capsule(onClick, modifier, enabled, tint ?: p.accent, true, 40.dp, contentPadding, onAccent(tint ?: p.accent), buttonText(), content)
+    if (p.expressive) MaterialButton(onClick, ButtonDefaults.shapes(), modifier, enabled, if (tint != null) ButtonDefaults.buttonColors(tint, onAccent(tint)) else ButtonDefaults.buttonColors(), contentPadding = contentPadding, content = content)
+    else Capsule(onClick, modifier, enabled, tint ?: p.accent, true, 40.dp, contentPadding, onAccent(tint ?: p.accent), buttonText(), content)
 }
 
 /** Bouton en verre (`.glass`). */
@@ -155,7 +174,8 @@ fun Button(
 fun FilledTonalButton(
     onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, tint: Color? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp), content: @Composable RowScope.() -> Unit,
-) = Capsule(onClick, modifier, enabled, tint, false, 40.dp, contentPadding, LocalPalette.current.foreground, buttonText(), content)
+) = if (LocalPalette.current.expressive) MaterialTonalButton(onClick, ButtonDefaults.shapes(), modifier, enabled, contentPadding = contentPadding, content = content)
+else Capsule(onClick, modifier, enabled, tint, false, 40.dp, contentPadding, LocalPalette.current.foreground, buttonText(), content)
 
 @Composable
 fun TextButton(
@@ -163,6 +183,7 @@ fun TextButton(
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 8.dp), content: @Composable RowScope.() -> Unit,
 ) {
     val p = LocalPalette.current
+    if (p.expressive) { MaterialTextButton(onClick, ButtonDefaults.shapes(), modifier, enabled, contentPadding = contentPadding, content = content); return }
     if (LocalAlertButtons.current) {
         Capsule(onClick, modifier.fillMaxWidth(), enabled, null, false, 46.dp, PaddingValues(horizontal = 12.dp), p.foreground, buttonText(), content)
         return
@@ -181,6 +202,7 @@ private fun buttonText(): TextStyle = MaterialTheme.typography.bodyLarge.copy(fo
 /** Texte posé sur un aplat d'accent : la couleur du texte, comme sur iOS, sauf quand elle ne se lirait pas. */
 @Composable
 fun onAccent(accent: Color): Color {
+    LocalPalette.current.scheme?.let { if (accent == it.primary) return it.onPrimary }
     val fg = LocalPalette.current.foreground
     val l = accent.luminance() + 0.05f
     fun contrast(c: Color) = (c.luminance() + 0.05f).let { if (it > l) it / l else l / it }
@@ -190,6 +212,7 @@ fun onAccent(accent: Color): Color {
 /** Bouton icône nu : la barre du haut l'enveloppe dans sa capsule de verre. */
 @Composable
 fun IconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+    if (LocalPalette.current.expressive) { MaterialIconButton(onClick, IconButtonDefaults.shapes(), modifier, enabled, content = content); return }
     val source = remember { MutableInteractionSource() }
     Box(
         modifier.dimmed(!enabled, 0.4f).pressScale(source, 1.12f).clickable(source, null, enabled, role = Role.Button, onClick = onClick).size(44.dp),
@@ -283,6 +306,7 @@ fun Switch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Mo
     val source = remember { MutableInteractionSource() }
     val act = if (onCheckedChange != null) Modifier.toggleable(checked, source, null, enabled, Role.Switch, onCheckedChange) else Modifier
     if (p.surface == Surface.SKEUO) { SkeuoSwitch(checked, modifier.then(act)); return }
+    if (p.expressive) { MaterialSwitch(checked, onCheckedChange, modifier, { Icon(if (checked) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(SwitchDefaults.IconSize)) }, enabled); return }
     val x by animateDpAsState(if (checked) 21.dp else 2.dp, spring(0.8f, Spring.StiffnessMedium), label = "thumb")
     val track by animateColorAsState(if (checked) p.accent else p.foreground.copy(alpha = if (p.isDark) 0.22f else 0.14f), label = "track")
     Box(modifier.dimmed(!enabled, 0.45f).then(act).size(61.dp, 28.dp).clip(CircleShape).background(track)) {
@@ -318,6 +342,7 @@ fun Slider(
     steps: Int = 0, onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val p = LocalPalette.current
+    if (p.expressive) { MaterialSlider(value, onValueChange, modifier, enabled, valueRange, steps, onValueChangeFinished); return }
     val change by rememberUpdatedState(onValueChange)
     val done by rememberUpdatedState(onValueChangeFinished)
     val from = valueRange.start
@@ -364,6 +389,7 @@ private fun Check(on: Boolean, modifier: Modifier) {
 @Composable
 fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
+    if (p.expressive) { ConnectedButtons(options, selected, modifier, onSelect); return }
     val skeuo = p.surface == Surface.SKEUO
     // Rail creusé et pastille en relief dans la matière du thème.
     val cut = p.fabric?.texture != null
@@ -391,8 +417,21 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
     }
 }
 
+/** Groupe de boutons reliés de Material 3 Expressive : le choix s'arrondit, ses voisins gardent leurs coins. */
+@Composable
+private fun ConnectedButtons(options: List<String>, selected: Int, modifier: Modifier, onSelect: (Int) -> Unit) =
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        options.forEachIndexed { i, o ->
+            ToggleButton(
+                i == selected, { onSelect(i) }, Modifier.weight(1f).semantics { role = Role.RadioButton }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() },
+            ) { Text(o, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge) }
+        }
+    }
+
 @Composable
 fun LinearProgressIndicator(progress: () -> Float, modifier: Modifier = Modifier, color: Color = LocalPalette.current.accent) {
+    if (LocalPalette.current.expressive) { LinearWavyProgressIndicator(progress, modifier.fillMaxWidth(), color = color); return }
     val v by animateFloatAsState(progress().coerceIn(0f, 1f), spring(0.9f, Spring.StiffnessLow), label = "progress")
     Box(modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(color.copy(alpha = 0.18f)).semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f) }) {
         Box(Modifier.fillMaxWidth(v).fillMaxHeight().clip(CircleShape).background(color))

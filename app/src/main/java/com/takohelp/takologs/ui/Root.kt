@@ -197,7 +197,7 @@ private fun MainNav(activity: TakoActivity, locked: Boolean) {
                 val m = Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = hide * height.toPx() }
                 val pill: @Composable () -> Unit = { QuickAccessory(nav) { open("logs") } }
                 val at = TABS.indexOf(tab).coerceAtLeast(0)
-                if (skeuo) SkeuoTabBar(tabs, at, inset, { open(TABS[it]) }, m, pill) else TakoTabBar(tabs, at, bar, lift, { open(TABS[it]) }, m, pill)
+                if (skeuo) SkeuoTabBar(tabs, at, inset, { open(TABS[it]) }, m, pill) else if (p.surface == Surface.EXPRESSIVE) ExpressiveTabBar(tabs, at, bar, lift, { open(TABS[it]) }, m, pill) else TakoTabBar(tabs, at, bar, lift, { open(TABS[it]) }, m, pill)
             }
         }
     }
