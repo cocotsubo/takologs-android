@@ -91,7 +91,7 @@ fun ChatInfoScreen(nav: NavHostController, peer: String) {
                     Text(person.display, style = MaterialTheme.typography.headlineSmall, color = p.foreground)
                     val t = person.trophies.toSet().let { s -> Trophies.all.filter { it.id in s } }
                     if (t.isNotEmpty()) Text(t.take(8).joinToString(" ") { it.emoji })
-                    FilledTonalButton({ nav.navigate("contact/$peer") }) { Text(tl("Fiche du contact", "Contact card")) }
+                    FilledTonalButton({ nav.navigate("contact/${Uri.encode(peer)}") }) { Text(tl("Fiche du contact", "Contact card")) }
                 }
             }
             item {
@@ -157,7 +157,7 @@ fun SessionCardScreen(nav: NavHostController, peer: String, id: Long) {
             item {
                 Text(tl("Partagée par ", "Shared by ") + (if (m0?.sender == app.chat.me) tl("toi", "you") else app.social.person(peer)?.display ?: tl("ton contact", "your contact")) + " · " + L10n.longDate(card.start), color = p.secondary, style = MaterialTheme.typography.bodyMedium)
             }
-            card.code?.let { c -> item { Button({ nav.navigate("shared/$c") }, Modifier.fillMaxWidth()) { Text(tl("Suivre la session en direct", "Follow the live session")) } } }
+            card.code?.let { c -> item { Button({ nav.navigate("shared/${Uri.encode(c)}") }, Modifier.fillMaxWidth()) { Text(tl("Suivre la session en direct", "Follow the live session")) } } }
             item {
                 TakoCard {
                     if (card.items.isEmpty()) Text(tl("Aucune prise pour l’instant", "No doses yet"), color = p.secondary)

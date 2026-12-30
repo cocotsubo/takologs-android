@@ -1,12 +1,14 @@
 package com.takohelp.takologs
 
 import android.app.Application
+import android.util.Log
 import com.takohelp.takologs.core.AccountStore
 import com.takohelp.takologs.core.AppLock
 import com.takohelp.takologs.core.Backup
 import com.takohelp.takologs.core.InboxStore
 import com.takohelp.takologs.core.Catalog
 import com.takohelp.takologs.core.ChatStore
+import com.takohelp.takologs.core.CloudFiles
 import com.takohelp.takologs.core.ComboStore
 import com.takohelp.takologs.core.JournalStore
 import com.takohelp.takologs.core.PharmacyStore
@@ -28,6 +30,7 @@ import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.notify.Planner
 import com.takohelp.takologs.notify.Reminders
 import com.takohelp.takologs.ui.Wallpapers
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -60,10 +63,12 @@ class TakoApp : Application() {
     /** Appels chiffrés ; tout se passe sur le fil principal. */
     val calls by lazy { CallCenter(chat, socialApi, CoroutineScope(SupervisorJob() + Dispatchers.Main), WebCallEngine(this), PhoneCallDevice(this)) }
     val salon by lazy { SalonStore(this, socialApi) }
+    val cloud by lazy { CloudFiles(this, prefs, account) }
     val blog by lazy { BlogStore(this) }
     val wallpapers by lazy { Wallpapers(this) }
 
-    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** Tâches de fond. Une erreur imprévue y est notée puis oubliée : elle ne doit jamais fermer l'app. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.w("TakoLogs", "Tâche de fond interrompue", e) })
     private var autoSyncJob: Job? = null
 
     override fun onCreate() {

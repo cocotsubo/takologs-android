@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import com.takohelp.takologs.ui.kit.Button
 import com.takohelp.takologs.ui.kit.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -143,6 +144,7 @@ fun ConversationScreen(nav: NavHostController, peer: String) {
     val watching by app.shared.watching.collectAsState()
     val pinned by app.social.pinned.collectAsState()
     val error by chat.error.collectAsState()
+    val enabled by chat.enabled.collectAsState()
     var live by remember { mutableStateOf<Pair<String, String>?>(null) }
     var actionsFor by remember { mutableStateOf<ChatMessage?>(null) }
     var photo by remember { mutableStateOf<File?>(null) }
@@ -182,7 +184,7 @@ fun ConversationScreen(nav: NavHostController, peer: String) {
                             if (newDay) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                 Text(ChatDates.day(m.date), Modifier.chatSurface(CircleShape).padding(horizontal = 12.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium, color = p.foreground.copy(alpha = 0.8f))
                             }
-                            MessageBubble(m, m.sender == chat.me, !grouped, onLong = { actionsFor = m }, onPhoto = { photo = it }, onSession = { nav.navigate("sessioncard/$peer/${m.id}") }, onLove = { scope.launch { chat.react("❤️", m, peer) } })
+                            MessageBubble(m, m.sender == chat.me, !grouped, onLong = { actionsFor = m }, onPhoto = { photo = it }, onSession = { nav.navigate("sessioncard/${Uri.encode(peer)}/${m.id}") }, onLove = { scope.launch { chat.react("❤️", m, peer) } })
                         }
                     }
                     item(key = "notice") {
@@ -197,7 +199,7 @@ fun ConversationScreen(nav: NavHostController, peer: String) {
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         RoundButton(Icons.AutoMirrored.Filled.ArrowBack, tl("Retour", "Back")) { nav.popBackStack() }
-                        Box(Modifier.weight(1f)) { Row(Modifier.chatSurface(CircleShape).clickable(onClickLabel = tl("Infos du contact", "Contact info")) { nav.navigate("chatinfo/$peer") }.padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { Row(Modifier.chatSurface(CircleShape).clickable(onClickLabel = tl("Infos du contact", "Contact info")) { nav.navigate("chatinfo/${Uri.encode(peer)}") }.padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (person != null) ContactAvatar(person, 34.dp)
                             Column(Modifier.padding(start = 8.dp)) {
                                 Text(person?.display ?: tl("Discussion", "Chat"), style = MaterialTheme.typography.titleSmall, color = p.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -211,19 +213,19 @@ fun ConversationScreen(nav: NavHostController, peer: String) {
                             DropdownMenu(menu, { menu = false }) {
                                 @Composable fun entry(label: String, color: Color = p.foreground, f: () -> Unit) = DropdownMenuItem({ Text(label, color = color) }, { menu = false; f() })
                                 live?.let { l ->
-                                    entry(tl("Voir sa session", "See their session")) { nav.navigate("shared/${l.first}") }
+                                    entry(tl("Voir sa session", "See their session")) { nav.navigate("shared/${Uri.encode(l.first)}") }
                                     entry(if (l.first in watching) tl("Ne plus être prévenu de ses prises", "Stop dose alerts") else tl("Me prévenir de chaque prise", "Alert me on each dose")) { scope.launch { attempt { app.shared.toggleWatch(l.first) }?.let { chat.error.value = it } } }
                                 }
-                                entry(tl("Partager une session", "Share a session")) { nav.navigate("picksession/$peer") }
-                                entry(tl("Fond d’écran", "Wallpaper")) { nav.navigate("wallpaper?user=$peer") }
+                                entry(tl("Partager une session", "Share a session")) { nav.navigate("picksession/${Uri.encode(peer)}") }
+                                entry(tl("Fond d’écran", "Wallpaper")) { nav.navigate("wallpaper?user=${Uri.encode(peer)}") }
                                 entry(if (peer in pinned) tl("Retirer des raccourcis", "Remove from shortcuts") else tl("Ajouter aux raccourcis", "Add to shortcuts")) { app.social.togglePin(peer) }
-                                entry(tl("Infos et sécurité", "Info & security")) { nav.navigate("chatinfo/$peer") }
+                                entry(tl("Infos et sécurité", "Info & security")) { nav.navigate("chatinfo/${Uri.encode(peer)}") }
                                 entry(tl("Effacer la discussion", "Clear chat"), p.danger) { scope.launch { chat.clear(peer) } }
                             }
                         }
                     }
                     live?.let { l ->
-                        Row(Modifier.fillMaxWidth().chatSurface(CircleShape).clickable { nav.navigate("shared/${l.first}") }.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().chatSurface(CircleShape).clickable { nav.navigate("shared/${Uri.encode(l.first)}") }.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).clip(CircleShape).background(p.good))
                             Text(tl("Session en cours : ", "Live session: ") + l.second.ifEmpty { l.first }, Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.labelLarge, color = p.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(tl("Voir", "View"), style = MaterialTheme.typography.labelLarge, color = p.accent)
@@ -231,12 +233,30 @@ fun ConversationScreen(nav: NavHostController, peer: String) {
                     }
                 }
             }
-            Composer(nav, peer, live)
+            if (enabled) Composer(nav, peer, live) else ActivationBar()
         }
         actionsFor?.let { m -> MessageActions(messages.firstOrNull { it.id == m.id } ?: m, peer) { actionsFor = null } }
         photo?.let { PhotoViewer(it) { photo = null } }
     }
     error?.let { e -> AlertDialog({ chat.error.value = null }, title = { Text("TakoApp") }, text = { Text(e) }, confirmButton = { TextButton({ chat.error.value = null }) { Text("OK") } }) }
+}
+
+/** À la place du champ tant que TakoApp n'est pas activé ici : rien ne partirait, autant le dire et l'activer d'un geste. */
+@Composable
+private fun ActivationBar() {
+    val chat = TakoApp.instance.chat
+    val p = LocalPalette.current
+    val scope = rememberMainScope()
+    var ask by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp).chatSurface(RoundedCornerShape(23.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(tl("TakoApp n’est pas encore activé sur ce téléphone : tes messages ne partiraient pas.", "TakoApp isn’t turned on yet on this phone: your messages wouldn’t be sent."), style = MaterialTheme.typography.bodyMedium, color = p.foreground)
+        Button({ ask = true }, Modifier.fillMaxWidth(), enabled = !busy) { Text(if (busy) tl("Activation…", "Turning on…") else tl("Activer TakoApp", "Turn on TakoApp")) }
+    }
+    if (ask) ActivateDialog({ ask = false }) { ask = false; busy = true; scope.launch { attempt { chat.enable() }?.let { chat.error.value = it }; busy = false } }
 }
 
 @Composable
@@ -470,7 +490,7 @@ private fun Composer(nav: NavHostController, peer: String, live: Pair<String, St
                 @Composable fun entry(label: String, f: () -> Unit) = DropdownMenuItem({ Text(label) }, { attach = false; f() })
                 entry("🖼️  Photos") { photos() }
                 entry("📄  " + tl("Document", "Document")) { pickFile.launch(arrayOf("*/*")) }
-                entry("📊  " + tl("Une de mes sessions", "One of my sessions")) { nav.navigate("picksession/$peer") }
+                entry("📊  " + tl("Une de mes sessions", "One of my sessions")) { nav.navigate("picksession/${Uri.encode(peer)}") }
                 entry("🎤  " + tl("Message vocal", "Voice message")) { record() }
                 live?.let { l -> entry("💬  " + tl("Parler de sa session", "Mention their session")) { draft += (if (draft.isEmpty()) "" else " ") + tl("Je regarde ta session « ${l.second.ifEmpty { l.first }} »", "Looking at your session “${l.second.ifEmpty { l.first }}”") } }
             }

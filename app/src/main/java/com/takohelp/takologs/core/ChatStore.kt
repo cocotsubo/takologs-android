@@ -1,6 +1,7 @@
 package com.takohelp.takologs.core
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -193,7 +194,10 @@ class ChatStore(private val context: Context, private val prefs: Prefs, private 
     }
 
     private suspend fun send(data: ByteArray, kind: String, name: String, peer: String, quiet: Boolean = false): Boolean = withContext(Dispatchers.Default) {
-        if (!_enabled.value) return@withContext false
+        if (!_enabled.value) {
+            if (!quiet) error.value = tl("Active d’abord TakoApp sur ce téléphone : onglet TakoApp › Activer TakoApp.", "Turn on TakoApp on this phone first: TakoApp tab › Turn on TakoApp.")
+            return@withContext false
+        }
         if (data.size > MAX_ATTACHMENT) { error.value = SocialApi.message("message_trop_long"); return@withContext false }
         if (!quiet) _sending.value = true
         try {
@@ -210,8 +214,9 @@ class ChatStore(private val context: Context, private val prefs: Prefs, private 
             api.call("/cms-api/social/send", JSONObject().put("user_id", peer).put("kind", kind).put("name", sealedName).put("body", ChatCrypto.seal(data, k)))
             if (!quiet) refresh(peer, force = true)
             true
-        } catch (e: NetError) {
-            if (kind != "call") error.value = e.message
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            // Réseau, clé illisible, stockage plein… : le message reste dans le champ et l'app reste ouverte.
+            if (kind != "call") error.value = (e as? NetError)?.message ?: tl("Le message n’est pas parti. Réessaie dans un instant.", "The message wasn’t sent. Try again in a moment.")
             false
         } finally { if (!quiet) _sending.value = false }
     }

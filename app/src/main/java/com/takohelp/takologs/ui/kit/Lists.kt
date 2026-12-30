@@ -108,6 +108,15 @@ fun Modifier.pageScroll(state: ScrollState = rememberScrollState()): Modifier {
     return verticalScroll(state).padding(LocalPageInsets.current)
 }
 
+/**
+ * À poser juste après un défilement (fenêtre, feuille) : le contenu y reçoit une hauteur très grande mais finie.
+ * Compose refuse sinon qu'un second défilement ou une liste s'y trouve, et ferme l'app.
+ */
+fun Modifier.nestable() = layout { m, c ->
+    val r = m.measure(if (c.hasBoundedHeight) c else c.copy(maxHeight = maxOf(c.minHeight, 30_000)))
+    layout(r.width, r.height) { r.place(0, 0) }
+}
+
 /** Déborde du parent de `h` de chaque côté : une rangée qui défile va ainsi jusqu'au bord de l'écran. */
 fun Modifier.bleed(h: Dp) = layout { m, c ->
     val px = h.roundToPx()

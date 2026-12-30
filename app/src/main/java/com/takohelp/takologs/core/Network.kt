@@ -28,8 +28,11 @@ object Http {
     suspend fun request(url: String, method: String = "POST", body: JSONObject? = null, bearer: String? = null, timeoutMs: Int = 25_000): Resp =
         raw(url, method, body, bearer, timeoutMs).let { Resp(it.status, it.bytes.toString(Charsets.UTF_8)) }
 
-    /** Réponse brute (photos). */
-    suspend fun raw(url: String, method: String = "POST", body: JSONObject? = null, bearer: String? = null, timeoutMs: Int = 25_000): Raw =
+    /** Réponse brute (photos, fichiers) ; `bytes` remplace le corps JSON pour un envoi de fichier. */
+    suspend fun raw(
+        url: String, method: String = "POST", body: JSONObject? = null, bearer: String? = null, timeoutMs: Int = 25_000,
+        bytes: ByteArray? = body?.toString()?.toByteArray(), type: String = "application/json",
+    ): Raw =
         withContext(Dispatchers.IO) {
             var target = url
             // Suit les redirections en conservant la méthode et le corps (http → https, sans www → www…).
@@ -40,14 +43,14 @@ object Http {
                     connectTimeout = timeoutMs
                     readTimeout = timeoutMs
                     setRequestProperty("Accept", "application/json")
-                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Content-Type", type)
                     setRequestProperty("User-Agent", "TakoLogs-Android/${BuildConfig.VERSION_NAME}")
                     bearer?.let { setRequestProperty("Authorization", "Bearer $it") }
                 }
                 try {
-                    if (body != null) {
+                    if (bytes != null) {
                         c.doOutput = true
-                        c.outputStream.use { it.write(body.toString().toByteArray()) }
+                        c.outputStream.use { it.write(bytes) }
                     }
                     val code = c.responseCode
                     if (code in 300..399) {
@@ -78,7 +81,13 @@ class AccountStore(private val prefs: Prefs) {
         /** Un journal complet peut dépasser 1 Mo : on laisse 2 minutes à chaque échange de synchro. */
         const val SYNC_TIMEOUT_MS = 120_000
         private const val NOT_SAVED = "journal non enregistré"
-        val candidates = listOf("https://www.takologs.com", "https://takologs.com", "https://takohelp.com", "https://www.takohelp.com")
+        val candidates = listOf("https://www.takologs.com", "https://takologs.com")
+
+        /**
+         * L'ancien nom de domaine ne servait pas la messagerie : une app qui l'avait retenu lisait le compte et le journal,
+         * mais aucun message ne partait. Une adresse enregistrée de cette époque devient l'adresse actuelle.
+         */
+        fun modern(url: String): String = url.trim().trimEnd('/').let { if (Regex("^https?://(www\\.)?takohelp\\.com(/.*)?$", RegexOption.IGNORE_CASE).matches(it)) DEFAULT_URL else it }
 
         fun message(code: String): String = when (code) {
             "invalid_credentials" -> tl("E-mail ou mot de passe incorrect.", "Wrong email or password.")
@@ -106,8 +115,7 @@ class AccountStore(private val prefs: Prefs) {
     val isSignedIn: Boolean get() = prefs.token != null && _user.value != null
 
     fun baseUrl(): String {
-        val s = prefs.settings.value.serverUrl.ifBlank { prefs.detectedServer ?: DEFAULT_URL }
-        return s.trim().trimEnd('/')
+        return modern(prefs.settings.value.serverUrl.ifBlank { prefs.detectedServer ?: DEFAULT_URL })
     }
 
     private suspend fun probe(base: String): Boolean = runCatching {
@@ -117,7 +125,7 @@ class AccountStore(private val prefs: Prefs) {
 
     /** Cherche un serveur TakoLogs qui répond (adresse personnalisée d'abord) et le mémorise. */
     suspend fun detect(): String? {
-        val list = listOfNotNull(prefs.settings.value.serverUrl.ifBlank { null }) + candidates
+        val list = (listOfNotNull(prefs.settings.value.serverUrl.ifBlank { null }?.let(::modern)) + candidates).distinct()
         for (c in list) if (probe(c)) { prefs.detectedServer = c; return c }
         return null
     }

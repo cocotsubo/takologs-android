@@ -1,5 +1,6 @@
 package com.takohelp.takologs.ui
 
+import android.net.Uri
 import android.provider.Settings
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -80,6 +81,7 @@ import com.takohelp.takologs.TakoActivity
 import com.takohelp.takologs.TakoApp
 import com.takohelp.takologs.core.tk
 import com.takohelp.takologs.core.tl
+import com.takohelp.takologs.ui.kit.onAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -111,7 +113,8 @@ fun TakoRoot(activity: TakoActivity) {
         // « Supprimer les animations » du téléphone compte autant que le réglage de l'app.
         val still = settings.reduceMotion || remember { Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
         CompositionLocalProvider(LocalReduceMotion provides still, LocalHapticFeedback provides if (settings.more.haptics) LocalHapticFeedback.current else Quiet) {
-            GlassHost(quality, { GlassBackground(settings, still, lite = settings.glass == "on") }) {
+            // Cartes et barres opaques (cuir, carbone) : rien ne regarde le fond, inutile de le flouter à chaque image.
+            GlassHost(if (LocalPalette.current.fabric?.cards == true) GlassQuality.PAINTED else quality, { GlassBackground(settings, still, lite = settings.glass == "on") }) {
                 when {
                     !catalogReady -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TakoLogo(76.dp, Modifier.fadeIn(still), vertical = true) }
                     !settings.onboarded -> OnboardingScreen(onDone = { activity.askNotificationPermission() })
@@ -227,9 +230,9 @@ private fun QuickAccessory(nav: NavHostController, openLogs: () -> Unit) {
         } else { TakoLogo(22.dp); Spacer(Modifier.weight(1f)) }
         Box(
             Modifier.glassClickable(label = tl("Ajouter une prise", "Add a dose"), scale = 1.1f) { nav.navigate("add?exp=${live?.experience?.id ?: ""}&slug=") { launchSingleTop = true } }
-                .size(36.dp).clip(CircleShape).background(p.accent.copy(alpha = 0.9f)).semantics { contentDescription = tl("Ajouter une prise", "Add a dose") },
+                .size(36.dp).then(if (p.fabric != null) Modifier.controlSurface(p, 100.dp, p.accent, GlassKind.PROMINENT) else Modifier.clip(CircleShape).background(p.accent.copy(alpha = 0.9f))).semantics { contentDescription = tl("Ajouter une prise", "Add a dose") },
             contentAlignment = Alignment.Center,
-        ) { TakoGlyph(20.dp, color = Color.White) }
+        ) { TakoGlyph(20.dp, color = if (p.fabric != null) onAccent(p.accent) else Color.White) }
     }
 }
 
@@ -292,6 +295,7 @@ private fun Pages(nav: NavHostController, modifier: Modifier, pad: PaddingValues
         page("advanced/{page}") { AdvancedScreen(nav, it.arguments?.getString("page") ?: "") }
         page("privacy") { PrivacyScreen(nav) }
         page("notifications") { NotificationsScreen(nav) }
+        page("cloud") { CloudScreen(nav) }
         page("inbox") { InboxScreen(nav) }
         page("customize") { CustomizeScreen(nav) }
         page("display") { DisplayScreen(nav) }
@@ -341,9 +345,9 @@ fun handleLink(nav: NavHostController, link: String) {
     val query = android.net.Uri.parse(link)
     fun arg(k: String) = runCatching { query.getQueryParameter(k) }.getOrNull()?.takeIf { v -> v.isNotEmpty() && v.all { it.isLetterOrDigit() || it in "-_" } }
     when {
-        path.startsWith("messages") -> arg("user")?.let { u -> nav.navigate("chat") { popUpTo("home"); launchSingleTop = true }; if (app.social.person(u) != null) nav.navigate("messages/$u") { launchSingleTop = true } } ?: nav.navigate("chat")
+        path.startsWith("messages") -> runCatching { query.getQueryParameter("user") }.getOrNull()?.ifEmpty { null }?.let { u -> nav.navigate("chat") { popUpTo("home"); launchSingleTop = true }; if (app.social.person(u) != null) nav.navigate("messages/${Uri.encode(u)}") { launchSingleTop = true } } ?: nav.navigate("chat")
         path == "contacts" || path == "salon" || path == "profile" || path == "takoai" -> nav.navigate(path)
-        path.startsWith("shared") -> nav.navigate(arg("code")?.let { "shared/$it" } ?: "sharedhub?code=")
+        path.startsWith("shared") -> nav.navigate(arg("code")?.let { "shared/${Uri.encode(it)}" } ?: "sharedhub?code=")
         // Code reçu par lien : proposé, jamais rejoint tout seul.
         path.startsWith("join") -> nav.navigate("sharedhub?code=${arg("code") ?: ""}")
         path == "add" -> nav.navigate("add?exp=${cur?.id ?: ""}&slug=")
@@ -353,7 +357,7 @@ fun handleLink(nav: NavHostController, link: String) {
         path == "new" -> nav.navigate("session/${app.journal.newSession().id}")
         path == "stats" -> nav.navigate("stats")
         path == "pharmacy" -> nav.navigate("pharmacy")
-        path in listOf("trophies", "settings", "blog", "tips", "tolerance", "takoday", "labs", "alerts", "changelog", "inbox", "logs") -> nav.navigate(path)
+        path in listOf("trophies", "settings", "cloud", "blog", "tips", "tolerance", "takoday", "labs", "alerts", "changelog", "inbox", "logs") -> nav.navigate(path)
         path.startsWith("blog/") -> nav.navigate("blog/" + path.removePrefix("blog/").filter { it.isLetterOrDigit() || it in "-_" })
         path.startsWith("substance/") -> nav.navigate(path)
         path.startsWith("session/") -> app.journal.experience(path.removePrefix("session/"))?.let { nav.navigate("session/${it.id}") }

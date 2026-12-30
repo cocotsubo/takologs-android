@@ -213,14 +213,20 @@ private fun ActivationCard() {
         error?.let { Text(it, color = p.danger, style = MaterialTheme.typography.bodySmall) }
         Button({ ask = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) tl("Activation…", "Turning on…") else tl("Activer TakoApp", "Turn on TakoApp")) }
     }
-    if (ask) AlertDialog(
-        onDismissRequest = { ask = false },
+    if (ask) ActivateDialog({ ask = false }) { ask = false; busy = true; scope.launch { error = attempt { app.chat.enable() }; busy = false } }
+}
+
+/** Une clé par compte : activer ici retire la lecture des nouveaux messages à un autre téléphone. L'accord est toujours demandé. */
+@Composable
+internal fun ActivateDialog(onDismiss: () -> Unit, onActivate: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
         title = { Text(tl("Utiliser TakoApp sur ce téléphone ?", "Use TakoApp on this phone?")) },
         text = { Text(tl("Les nouveaux messages ne seront lisibles que sur ce téléphone. Un iPhone connecté au même compte garde son historique, mais ne pourra plus lire la suite.", "New messages will only be readable on this phone. An iPhone signed in to the same account keeps its history but can’t read what comes next.")) },
         confirmButton = {
-            TextButton({ ask = false; busy = true; scope.launch { error = attempt { app.chat.enable() }; busy = false } }) { Text(tl("Activer", "Turn on")) }
+            TextButton(onActivate) { Text(tl("Activer", "Turn on")) }
         },
-        dismissButton = { TextButton({ ask = false }) { Text(tl("Annuler", "Cancel")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tl("Annuler", "Cancel")) } },
     )
 }
 
@@ -257,7 +263,7 @@ private fun ConversationRow(nav: NavHostController, person: SocialPerson, call: 
     val n = unread[person.id] ?: 0
     var menu by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.fillMaxWidth().combinedClickable(onLongClick = { menu = true }, onClick = { nav.navigate("messages/${person.id}") }).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().combinedClickable(onLongClick = { menu = true }, onClick = { nav.navigate("messages/${Uri.encode(person.id)}") }).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             ContactAvatar(person, 54.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -357,7 +363,7 @@ fun ContactsScreen(nav: NavHostController) {
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search), keyboardActions = KeyboardActions { search() },
                         trailingIcon = { IconButton({ search() }, enabled = query.trim().length >= 2) { Icon(Icons.Default.Search, tl("Chercher", "Search")) } },
                     )
-                    results.forEach { r -> PersonRow(r, { nav.navigate("contact/${r.id}") }) { Relation(r, { request(id = r.id) }) { run { app.social.respond(r, true); null } } } }
+                    results.forEach { r -> PersonRow(r, { nav.navigate("contact/${Uri.encode(r.id)}") }) { Relation(r, { request(id = r.id) }) { run { app.social.respond(r, true); null } } } }
                     if (results.isEmpty() && query.trim().length >= 3) FilledTonalButton({ request(username = query) }, enabled = !busy) {
                         Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(16.dp)); Text(tl(" Envoyer une demande à @", " Send a request to @") + query.trim(' ', '@').lowercase(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -366,7 +372,7 @@ fun ContactsScreen(nav: NavHostController) {
             if (contacts.incoming.isNotEmpty()) {
                 item { Text(tl("Demandes reçues", "Requests received"), style = MaterialTheme.typography.titleMedium, color = p.accent) }
                 items(contacts.incoming, key = { "in" + it.id }) { r ->
-                    PersonRow(r, { nav.navigate("contact/${r.id}") }) {
+                    PersonRow(r, { nav.navigate("contact/${Uri.encode(r.id)}") }) {
                         IconButton({ run { app.social.respond(r, false); null } }) { Icon(Icons.Default.Close, tl("Refuser", "Decline"), tint = p.secondary) }
                         IconButton({ run { app.social.respond(r, true); null } }) { Icon(Icons.Default.Check, tl("Accepter", "Accept"), tint = p.good) }
                     }
@@ -375,11 +381,11 @@ fun ContactsScreen(nav: NavHostController) {
             item { Text(tl("Mes contacts", "My contacts") + " · ${contacts.friends.size}", style = MaterialTheme.typography.titleMedium, color = p.accent) }
             if (contacts.friends.isEmpty()) item { Text(tl("Pas encore de contact. Cherche un pseudo, ou ajoute un membre depuis une session partagée.", "No contacts yet. Search a username, or add a member from a shared session."), style = MaterialTheme.typography.bodyMedium, color = p.secondary) }
             items(contacts.friends, key = { "ok" + it.id }) { r ->
-                PersonRow(r, { nav.navigate("contact/${r.id}") }) { IconButton({ nav.navigate("messages/${r.id}") }) { Icon(Icons.AutoMirrored.Filled.Send, tl("Écrire", "Message"), tint = p.accent) } }
+                PersonRow(r, { nav.navigate("contact/${Uri.encode(r.id)}") }) { IconButton({ nav.navigate("messages/${Uri.encode(r.id)}") }) { Icon(Icons.AutoMirrored.Filled.Send, tl("Écrire", "Message"), tint = p.accent) } }
             }
             if (contacts.outgoing.isNotEmpty()) {
                 item { Text(tl("En attente", "Pending"), style = MaterialTheme.typography.titleMedium, color = p.accent) }
-                items(contacts.outgoing, key = { "out" + it.id }) { r -> PersonRow(r, { nav.navigate("contact/${r.id}") }) { TextButton({ run { app.social.remove(r); null } }) { Text(tl("Annuler", "Cancel")) } } }
+                items(contacts.outgoing, key = { "out" + it.id }) { r -> PersonRow(r, { nav.navigate("contact/${Uri.encode(r.id)}") }) { TextButton({ run { app.social.remove(r); null } }) { Text(tl("Annuler", "Cancel")) } } }
             }
         }
     }
@@ -422,7 +428,7 @@ fun ContactCardScreen(nav: NavHostController, id: String) {
             }
             if (friend) item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ nav.navigate("messages/$id") { popUpTo("messages/{id}") { inclusive = true } } }, Modifier.weight(1f)) { Text(tl("Écrire", "Message"), maxLines = 1) }
+                    Button({ nav.navigate("messages/${Uri.encode(id)}") { popUpTo("messages/{id}") { inclusive = true } } }, Modifier.weight(1f)) { Text(tl("Écrire", "Message"), maxLines = 1) }
                     FilledTonalButton({ app.social.togglePin(id) }, Modifier.weight(1.4f)) { Text(if (id in pinned) tl("Retirer du raccourci", "Unpin") else tl("Mettre en raccourci", "Add shortcut"), maxLines = 1) }
                 }
             }

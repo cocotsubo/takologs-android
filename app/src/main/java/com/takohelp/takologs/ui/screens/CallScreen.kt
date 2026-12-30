@@ -1,5 +1,6 @@
 package com.takohelp.takologs.ui.screens
 
+import android.net.Uri
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -106,11 +107,11 @@ internal fun ContactMenuItems(nav: NavHostController, id: String, close: () -> U
     val app = TakoApp.instance
     val pinned by app.social.pinned.collectAsState()
     @Composable fun entry(label: String, f: () -> Unit) = DropdownMenuItem({ Text(label) }, { close(); f() })
-    entry(tl("Message", "Message")) { nav.navigate("messages/$id") }
+    entry(tl("Message", "Message")) { nav.navigate("messages/${Uri.encode(id)}") }
     entry(tl("Appel vocal", "Voice call")) { call(id, false) }
     entry(tl("Appel vidéo", "Video call")) { call(id, true) }
     entry(if (id in pinned) tl("Retirer des raccourcis", "Remove from shortcuts") else tl("Ajouter aux raccourcis", "Add to shortcuts")) { app.social.togglePin(id) }
-    entry(tl("Fiche du contact", "Contact card")) { nav.navigate("contact/$id") }
+    entry(tl("Fiche du contact", "Contact card")) { nav.navigate("contact/${Uri.encode(id)}") }
 }
 
 /** Écran d'appel, entrant ou sortant, par-dessus toute l'app. */

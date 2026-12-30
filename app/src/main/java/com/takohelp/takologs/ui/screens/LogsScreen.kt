@@ -1,5 +1,6 @@
 package com.takohelp.takologs.ui.screens
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -290,7 +291,7 @@ private fun LogsSharedSessions(nav: NavHostController) {
             else if (list.isEmpty()) Text(tl("Aucune session partagée. Ouvre une session puis touche l’icône à deux personnes, ou rejoins celle d’un proche avec son code.", "No shared session. Open a session and tap the two-people icon, or join a friend’s with their code."), style = t.bodySmall, color = p.secondary)
             else EdgeRow {
                 list.forEach { s ->
-                    TakoCard(Modifier.width(194.dp), radius = 20.dp, padding = 12.dp, spacing = 4.dp, onClick = { nav.navigate("shared/${s.code}") }) {
+                    TakoCard(Modifier.width(194.dp), radius = 20.dp, padding = 12.dp, spacing = 4.dp, onClick = { nav.navigate("shared/${Uri.encode(s.code)}") }) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(sf(if (s.owner) "star.circle.fill" else "person.2.circle.fill"), null, Modifier.size(20.dp), tint = p.accent)
                             if (s.active) Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF34C759)))

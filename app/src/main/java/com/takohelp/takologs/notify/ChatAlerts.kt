@@ -68,7 +68,7 @@ object ChatAlerts {
             fresh.isEmpty() -> if (count > 1) tl("$count nouveaux messages", "$count new messages") else tl("Nouveau message", "New message")
             else -> fresh.takeLast(3).joinToString("\n") { it.preview }
         }
-        post(app, idFor(peer), CH_CHAT, if (hide) "TakoApp" else who, text, "takologs://messages?user=$peer", tl("Nouveau message", "New message"))
+        post(app, idFor(peer), CH_CHAT, if (hide) "TakoApp" else who, text, "takologs://messages?user=${android.net.Uri.encode(peer)}", tl("Nouveau message", "New message"))
     }
 
     fun post(app: TakoApp, id: Int, channel: String, title: String, text: String, link: String, publicText: String) {

@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import com.takohelp.takologs.ui.kit.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import com.takohelp.takologs.ui.kit.pageScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -327,7 +325,7 @@ private fun GoalDialog(goal: SevrageGoal, journal: List<com.takohelp.takologs.co
         onDismissRequest = onDismiss,
         title = { Text(if (exists) g.substance else tl("Nouvel objectif", "New goal")) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(g.substance, { g = g.copy(substance = it) }, label = { Text(tl("Substance (ex. Alcool)", "Substance (e.g. Alcohol)")) }, singleLine = true)
                 if (names.isNotEmpty()) ChipFlow { names.forEach { n -> TakoChip(n, g.substance == n) { g = g.copy(substance = n) } } }
                 ChipFlow { listOf("stop", "pause", "reduce").forEach { k -> TakoChip(kindLabel(k), g.kind == k) { g = g.copy(kind = k) } } }
@@ -357,7 +355,7 @@ private fun DailyDialog(goal: SevrageGoal, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(goal.substance) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilledTonalButton(onClick = { pickDate(ctx, date) { date = it } }) { Text(L10n.shortDate(date)) }
                 Text(tl("Envie : ${craving.toInt()}/10", "Craving: ${craving.toInt()}/10"))
                 Slider(craving, { craving = it }, valueRange = 0f..10f, steps = 9)

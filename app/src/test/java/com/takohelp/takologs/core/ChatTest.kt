@@ -102,6 +102,33 @@ class ChatTest {
         assertEquals(2, ChatStore(app, app.prefs, SocialApi(app.prefs, AccountStore(app.prefs)), app.trophies).threads.value["bob"]!!.size)
     }
 
+    /** L'ancien domaine ne servait pas la messagerie : une adresse retenue à l'époque devient l'adresse actuelle. */
+    @Test fun oldServerAddressIsReplaced() {
+        for (old in listOf("https://takohelp.com", "https://www.takohelp.com/", "http://takohelp.com", "https://TakoHelp.com/")) assertEquals(old, AccountStore.DEFAULT_URL, AccountStore.modern(old))
+        for (mine in listOf("https://www.takologs.com", "https://exemple.org/tako", "https://takohelp.com.exemple.org", "http://192.168.1.20:8080")) assertEquals(mine, AccountStore.modern("$mine/"))
+        app.prefs.update { it.copy(serverUrl = "") }; app.prefs.detectedServer = "https://takohelp.com"
+        assertEquals("https://www.takologs.com", AccountStore(app.prefs).baseUrl())
+        app.prefs.update { it.copy(serverUrl = "https://www.takohelp.com") }
+        assertEquals("https://www.takologs.com", AccountStore(app.prefs).baseUrl())
+        assertTrue(AccountStore.candidates.none { "takohelp" in it })
+    }
+
+    /** Quoi que réponde le serveur, l'app reste ouverte, dit que le message n'est pas parti et peut réessayer. */
+    @Test fun aRefusedMessageIsExplainedAndCanBeRetried() {
+        connected()
+        for (status in listOf(405, 413, 500, 503)) {
+            server.sendStatus = status; chat.error.value = null
+            assertFalse(runBlocking { chat.sendText("Bien rentré", "bob") })
+            assertNotNull("$status", chat.error.value); assertFalse(chat.sending.value)
+        }
+        server.sendStatus = 200; chat.error.value = null
+        assertTrue(runBlocking { chat.sendText("Bien rentré", "bob") })
+        assertNull(chat.error.value); assertEquals("Bien rentré", thread().single().text)
+        server.stop()
+        assertFalse(runBlocking { chat.sendText("Et toi ?", "bob") })
+        assertNotNull(chat.error.value)
+    }
+
     @Test fun attachmentsAndNamesAreEncrypted() {
         connected()
         val long = "un très long nom de fichier avec des accents éèà et une fin bien trop longue.pdf"

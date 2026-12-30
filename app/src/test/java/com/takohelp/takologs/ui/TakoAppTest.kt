@@ -96,6 +96,32 @@ class TakoAppTest : DemoTest() {
         assertEquals(app.chat.myPublicKey, server.members["moi"]!!.pubkey)
     }
 
+    /** Écrire avant d'avoir activé TakoApp : le bouton est dans la discussion. L'identifiant du contact peut contenir n'importe quoi. */
+    @Test fun activationFromAConversation() {
+        val id = "zoé/1 %2F?a=b&c+d#e|@x"
+        server.members[id] = FakeSocial.Member(id, "zoe.k", "Zoé"); server.befriend("moi", id)
+        val zoe = FakePhone(server, id).apply { publish() }
+        runBlocking { app.social.refresh() }
+        launch { sc ->
+            open(sc, "messages?user=" + android.net.Uri.encode(id)); settle(800); shot("79-discussion-a-activer")
+            assertTrue(compose.onAllNodes(hasContentDescription("Écrire un message")).fetchSemanticsNodes().isEmpty())
+            compose.onAllNodesWithText("Activer TakoApp").onLast().performClick(); settle()
+            assertEquals("", server.members["moi"]!!.pubkey)
+            compose.onAllNodesWithText("Activer").onLast().performClick()
+            until { app.chat.enabled.value }; settle(800)
+            compose.onNode(hasContentDescription("Écrire un message")).performTextInput("Coucou Zoé")
+            settle(); compose.onNodeWithContentDescription("Envoyer").performClick()
+            until { server.messages.lastOrNull()?.recipient == id }
+            assertEquals("Coucou Zoé", zoe.read(server.messages.last()))
+            // Refus du serveur : le texte revient dans le champ et l'app l'explique.
+            server.sendStatus = 405
+            compose.onNode(hasContentDescription("Écrire un message")).performTextInput("Tu es là ?")
+            settle(); compose.onNodeWithContentDescription("Envoyer").performClick()
+            until { app.chat.error.value != null }; settle(); compose.onAllNodesWithText("OK").onLast().performClick(); settle()
+            assertTrue(compose.onAllNodesWithText("Tu es là ?").fetchSemanticsNodes().isNotEmpty())
+        }
+    }
+
     @Test fun conversationScreens() {
         conversation()
         launch { sc ->

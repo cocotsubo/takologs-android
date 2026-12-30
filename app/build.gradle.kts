@@ -59,6 +59,8 @@ android {
             // Rendu matériel : ombres et flous (RenderEffect) apparaissent dans les captures.
             it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
             it.maxHeapSize = "3g"
+            // Les classes de tests tournent côte à côte.
+            it.maxParallelForks = (findProperty("testForks") as String?)?.toInt() ?: (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 3)
         }
     }
 }

@@ -78,7 +78,7 @@ object ContactShortcuts {
         }
     }
 
-    fun intent(ctx: Context, p: SocialPerson): Intent = Intent(Intent.ACTION_VIEW, Uri.parse("takologs://messages?user=${p.id}"), ctx, TakoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    fun intent(ctx: Context, p: SocialPerson): Intent = Intent(Intent.ACTION_VIEW, Uri.parse("takologs://messages?user=${Uri.encode(p.id)}"), ctx, TakoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
     /** Même dessin que la pastille de l'app : photo ronde, sinon initiale sur un dégradé tiré de l'identifiant. */
     fun avatar(app: TakoApp, p: SocialPerson, size: Int): Bitmap {

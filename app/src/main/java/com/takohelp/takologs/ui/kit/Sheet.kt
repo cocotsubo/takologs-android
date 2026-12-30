@@ -45,7 +45,7 @@ fun Sheet(onDismiss: () -> Unit, title: String? = null, spacing: Dp = 14.dp, scr
     ) {
         CompositionLocalProvider(LocalOnGlass provides true, LocalPage provides null, LocalPageInsets provides PaddingValues(), LocalContentColor provides p.foreground) {
             Column(
-                Modifier.fillMaxWidth().imePadding().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+                Modifier.fillMaxWidth().imePadding().then(if (scroll) Modifier.verticalScroll(rememberScrollState()).nestable() else Modifier).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
                 Arrangement.spacedBy(spacing),
             ) {
                 if (title != null) Text(title, Modifier.align(Alignment.CenterHorizontally).semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = p.foreground)

@@ -18,6 +18,8 @@ class FakeSocial {
     /** Membre de l'équipe, pour la modération du Salon. */
     var admin = ""
     class Post(val id: Long, val user: String, val kind: String, val text: String, val payload: String, val photo: String, val at: Long, val likes: MutableSet<String> = HashSet(), var hidden: Boolean = false, var reports: Int = 0)
+    /** Code renvoyé à l'envoi d'un message (405 = adresse qui ne sert pas la messagerie). */
+    var sendStatus = 200
     private class Refusal(val status: Int, val code: String) : Exception()
 
     private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
@@ -108,6 +110,7 @@ class FakeSocial {
         "key" -> if (b.has("pubkey")) { me.pubkey = b.getString("pubkey"); ok() }
             else { val u = q["user_id"]!!; if (!friends(me.id, u)) throw Refusal(403, "pas_contact"); ok().put("pubkey", members[u]!!.pubkey) }
         "send" -> {
+            if (sendStatus != 200) throw Refusal(sendStatus, "")
             val to = b.getString("user_id")
             if (!friends(me.id, to)) throw Refusal(403, "pas_contact")
             if (b.getString("body").length > 900_000) throw Refusal(413, "message_trop_long")

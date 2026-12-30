@@ -63,6 +63,9 @@ private fun features(decoy: Boolean): List<Pair<String, List<Feature>>> = listOf
     ),
 )
 
+/** Pages ouvertes par les tuiles de l'onglet Plus (un test vérifie qu'elles existent toutes). */
+internal fun featureRoutes(): List<String> = features(false).flatMap { (_, l) -> l.map { it.route } } + listOf("feedback", "newsletter", "about", "changelog", "labs", "legal", "settings", "accounthub")
+
 @Composable
 fun MoreScreen(nav: NavHostController) {
     val app = TakoApp.instance

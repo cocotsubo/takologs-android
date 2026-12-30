@@ -1,5 +1,6 @@
 package com.takohelp.takologs.ui.screens
 
+import android.net.Uri
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
@@ -118,7 +119,7 @@ fun SharedHubScreen(nav: NavHostController, code0: String?) {
                     Text(tl("Rejoindre avec un code", "Join with a code"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(code, { code = it }, Modifier.weight(1f), placeholder = { Text("A1B2-C3D4") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false))
-                        Button({ run { val c = app.shared.join(code); code = ""; nav.navigate("shared/$c") } }, enabled = code.isNotBlank() && !busy) { Text(tl("Rejoindre", "Join")) }
+                        Button({ run { val c = app.shared.join(code); code = ""; nav.navigate("shared/${Uri.encode(c)}") } }, enabled = code.isNotBlank() && !busy) { Text(tl("Rejoindre", "Join")) }
                     }
                     Text(tl("Les membres verront ton prénom « ${app.socialApi.myName} ». Tes prises ne sont envoyées que si tu le choisis ensuite.", "Members will see your name “${app.socialApi.myName}”. Your doses are only sent if you choose to afterwards."), style = MaterialTheme.typography.bodySmall, color = p.secondary)
                 }
@@ -128,7 +129,7 @@ fun SharedHubScreen(nav: NavHostController, code0: String?) {
                     Text(tl("Créer une session vide", "Create an empty session"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(title, { title = it }, Modifier.weight(1f), placeholder = { Text(tl("Nom de la session", "Session name")) }, singleLine = true)
-                        Button({ run { val c = app.shared.create(title.trim()); title = ""; nav.navigate("shared/$c") } }, enabled = title.isNotBlank() && !busy) { Text(tl("Créer", "Create")) }
+                        Button({ run { val c = app.shared.create(title.trim()); title = ""; nav.navigate("shared/${Uri.encode(c)}") } }, enabled = title.isNotBlank() && !busy) { Text(tl("Créer", "Create")) }
                     }
                     Text(tl("Pour partager une session de ton journal, ouvre-la puis touche le bouton Partager.", "To share a session from your journal, open it and tap the Share button."), style = MaterialTheme.typography.bodySmall, color = p.secondary)
                 }
@@ -137,7 +138,7 @@ fun SharedHubScreen(nav: NavHostController, code0: String?) {
             item { Text(tl("Mes sessions partagées", "My shared sessions"), style = MaterialTheme.typography.titleMedium, color = p.accent) }
             if (sessions.isEmpty()) item { EmptyState("👥", tl("Aucune session partagée", "No shared session"), tl("Crée-en une, ou rejoins celle d’un proche avec son code.", "Create one, or join a friend’s with their code.")) }
             items(sessions, key = { it.code }) { s ->
-                TakoCard(onClick = { nav.navigate("shared/${s.code}") }, padding = 14.dp) {
+                TakoCard(onClick = { nav.navigate("shared/${Uri.encode(s.code)}") }, padding = 14.dp) {
                     Text((if (s.owner) "⭐ " else "👥 ") + s.title.ifEmpty { s.code }, style = MaterialTheme.typography.titleSmall, color = p.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(s.members.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = p.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -172,7 +173,7 @@ fun SharedSessionScreen(nav: NavHostController, code: String) {
         IconButton({ scope.launch { attempt { app.shared.toggleWatch(code) }?.let { error = it } } }) {
             Icon(if (watched) Icons.Default.Notifications else Icons.Default.NotificationsNone, if (watched) tl("Ne plus être prévenu des prises", "Stop dose alerts") else tl("Me prévenir de chaque prise", "Alert me on each dose"), tint = if (watched) p.accent else p.foreground)
         }
-        IconButton({ nav.navigate("invite/$code") }) { Icon(Icons.Default.PersonAdd, tl("Inviter", "Invite"), tint = p.foreground) }
+        IconButton({ nav.navigate("invite/${Uri.encode(code)}") }) { Icon(Icons.Default.PersonAdd, tl("Inviter", "Invite"), tint = p.foreground) }
         IconButton({ leaving = true }) { Icon(Icons.AutoMirrored.Filled.Logout, tl("Quitter la session", "Leave session"), tint = p.foreground) }
     }) { m ->
         LazyColumn(m.fillMaxSize().imePadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -331,14 +332,14 @@ fun ShareLiveScreen(nav: NavHostController, expId: String, code0: String?) {
                         val known = link?.code ?: code0
                         val c = known ?: app.shared.create(title)
                         app.shared.share(e, c, doses, auto)
-                        if (known != null) nav.popBackStack() else nav.navigate("invite/$c") { popUpTo("sharelive/{exp}?code={code}") { inclusive = true } }
+                        if (known != null) nav.popBackStack() else nav.navigate("invite/${Uri.encode(c)}") { popUpTo("sharelive/{exp}?code={code}") { inclusive = true } }
                     }
                 }, Modifier.fillMaxWidth(), enabled = !busy) { Text(if (link != null) tl("Mettre à jour le partage", "Update sharing") else if (code0 != null) tl("Partager dans cette session", "Share in this session") else tl("Créer la session partagée", "Create the shared session")) }
             }
             if (link != null) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton({ nav.navigate("shared/${link.code}") }, Modifier.fillMaxWidth()) { Text(tl("Voir la session partagée", "See the shared session")) }
-                    FilledTonalButton({ nav.navigate("invite/${link.code}") }, Modifier.fillMaxWidth()) { Text(tl("Inviter (code ${link.code})", "Invite (code ${link.code})")) }
+                    FilledTonalButton({ nav.navigate("shared/${Uri.encode(link.code)}") }, Modifier.fillMaxWidth()) { Text(tl("Voir la session partagée", "See the shared session")) }
+                    FilledTonalButton({ nav.navigate("invite/${Uri.encode(link.code)}") }, Modifier.fillMaxWidth()) { Text(tl("Inviter (code ${link.code})", "Invite (code ${link.code})")) }
                     TextButton({ run { app.shared.unshare(link.code); nav.popBackStack() } }, enabled = !busy) { Text(tl("Arrêter de partager mes prises", "Stop sharing my doses"), color = p.danger) }
                 }
             }
