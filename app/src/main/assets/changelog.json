@@ -1054,7 +1054,9 @@
    "Chaque thème a sa matière à la place du verre : cuir, carbone, métal brossé, lin, velours, papier, plastique, braise… sur les cartes, les boutons, les barres et les bulles.",
    "Thème Android : vrais composants Material 3 Expressive et couleurs de ton fond d'écran, comme dans Android 17 et 18.",
    "TakoAI réécrit : ajoute une prise, une note ou un rappel, change le thème, ouvre une page, regarde une photo. Chaque action se défait d'un geste, et ton journal n'est joint qu'avec ton accord.",
-   "Messagerie : un bouton explique et règle ce qui manque quand TakoApp n'est pas encore activé sur ce téléphone."
+   "Messagerie : un bouton explique et règle ce qui manque quand TakoApp n'est pas encore activé sur ce téléphone.",
+   "Widgets d'écran d'accueil (session en cours, tolérance) dans la matière de ton thème, et une tuile pour ajouter une prise depuis les réglages rapides.",
+   "Premier lancement : choisis ton thème dès l'arrivée. Et un petit secret se cache sur l'accueil."
   ],
   "fixes": [
    "L'app se fermait en créant un objectif de sevrage, en ouvrant TakoCloud et sur d'autres fenêtres avec un champ de texte.",

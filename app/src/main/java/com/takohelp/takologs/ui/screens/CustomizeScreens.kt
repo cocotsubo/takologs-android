@@ -27,6 +27,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.takohelp.takologs.TakoApp
+import androidx.compose.ui.platform.LocalContext
+import com.takohelp.takologs.notify.ContactsWidget
+import com.takohelp.takologs.widget.SessionWidget
+import com.takohelp.takologs.widget.ToleranceWidget
+import com.takohelp.takologs.widget.Widgets
 import com.takohelp.takologs.core.*
 import com.takohelp.takologs.ui.*
 import com.takohelp.takologs.ui.kit.*
@@ -125,6 +130,19 @@ fun CustomizeScreen(nav: NavHostController) {
                     SliderRow(tl("Flou", "Blur"), look.wallpaperBlur, 0f..40f, "${look.wallpaperBlur.toInt()}") { v -> app.prefs.updateLook { it.copy(wallpaperBlur = v) } }
                     SliderRow(tl("Opacité", "Opacity"), look.wallpaperOpacity, 0.1f..1f, percent(look.wallpaperOpacity)) { v -> app.prefs.updateLook { it.copy(wallpaperOpacity = v) } }
                 }
+            }
+        }
+        item {
+            SCard(tl("Écran d’accueil du téléphone", "Phone home screen"), "square.grid.2x2") {
+                Note(tl("Les widgets prennent la matière du thème. Leur contenu reste caché si l’app est verrouillée ou si les notifications masquent leur contenu.", "Widgets take on the theme’s material. Their content stays hidden if the app is locked or notifications hide theirs."))
+                val ctx = LocalContext.current
+                var manual by remember { mutableStateOf(false) }
+                @Composable fun add(label: String, icon: String, type: Class<*>) = LinkRow(icon, label, chevron = false) { manual = !Widgets.pin(ctx, type) }
+                add(tl("Session en cours", "Current session"), "waveform.path.ecg", SessionWidget::class.java)
+                add(tl("Tolérance", "Tolerance"), "hourglass", ToleranceWidget::class.java)
+                add(tl("Contacts TakoApp", "TakoApp contacts"), "person.2.fill", ContactsWidget::class.java)
+                // Certains lanceurs n'acceptent pas l'ajout depuis une app.
+                if (manual) Note(tl("Appuie longtemps sur ton écran d’accueil, puis choisis « Widgets ».", "Long-press your home screen, then choose “Widgets”."), p.accent)
             }
         }
         item {

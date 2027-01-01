@@ -53,11 +53,8 @@ enum class Texture(@DrawableRes private val res: Int, private val zoom: Float = 
     private val image by lazy { ImageBitmap.imageResource(TakoApp.instance.resources, res) }
 
     /** Motif répété. 360 pixels couvrent 120 dp : le grain garde la même taille sur tous les écrans. */
-    fun brush(density: Float): Brush {
-        val shader = ImageShader(image, TileMode.Repeated, TileMode.Repeated)
-        shader.setLocalMatrix(Matrix().apply { (density / 3 * zoom).let { setScale(it, it) } })
-        return ShaderBrush(shader)
-    }
+    fun shader(density: Float) = ImageShader(image, TileMode.Repeated, TileMode.Repeated).apply { setLocalMatrix(Matrix().apply { (density / 3 * zoom).let { setScale(it, it) } }) }
+    fun brush(density: Float): Brush = ShaderBrush(shader(density))
 }
 
 @Immutable

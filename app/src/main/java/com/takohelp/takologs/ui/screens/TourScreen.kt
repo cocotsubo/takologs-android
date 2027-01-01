@@ -74,7 +74,6 @@ import com.takohelp.takologs.ui.LocalPalette
 import com.takohelp.takologs.ui.TakoCard
 import com.takohelp.takologs.ui.TakoChip
 import com.takohelp.takologs.ui.inkOn
-import com.takohelp.takologs.ui.themePresets
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 

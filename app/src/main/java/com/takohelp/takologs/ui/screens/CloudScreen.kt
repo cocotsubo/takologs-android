@@ -87,11 +87,14 @@ fun CloudScreen(nav: NavHostController) {
     fun activate(item: CloudItem) { if (item.isFolder) scope.launch { cloud.open(item) } else view(item, false) }
 
     Box(Modifier.fillMaxSize()) {
-        CloudLandscape(Modifier.fillMaxSize())
-        val shape = RoundedCornerShape(16.dp)
+        // Un thème en matière garde son propre fond, et la fenêtre est taillée dedans.
+        val stuff = p.fabric?.texture != null
+        if (!stuff) CloudLandscape(Modifier.fillMaxSize())
+        val shape = RoundedCornerShape(if (stuff) 24.dp else 16.dp)
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = (LocalBottomBar.current ?: 0.dp)).padding(horizontal = 12.dp, vertical = 10.dp)
-                .shadow(24.dp, shape).background(p.panel.copy(alpha = 1f), shape).clip(shape).border(0.8.dp, Color.White.copy(alpha = 0.35f), shape),
+                .shadow(24.dp, shape).background(p.panel.copy(alpha = 1f), shape).clip(shape)
+                .then(if (stuff) Modifier.fabricGround(p, 24.dp).padding(6.dp) else Modifier.border(0.8.dp, Color.White.copy(alpha = 0.35f), shape)),
         ) {
             CompositionLocalProvider(LocalOnGlass provides true) {
                 // Barre de titre : pastilles, navigation, nom du dossier, affichage et ajout.
@@ -140,7 +143,7 @@ fun CloudScreen(nav: NavHostController) {
                 val items = if (search.isBlank()) s.items else s.items.filter { norm(it.name).contains(norm(search)) }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (items.isEmpty()) { if (s.error == null && !s.busy) Column(Modifier.fillMaxWidth().padding(top = 54.dp, start = 24.dp, end = 24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                        Icon(sf("folder"), null, Modifier.size(46.dp), tint = Color(0xFF5AA9F8))
+                        Icon(sf("folder"), null, Modifier.size(46.dp), tint = if (LocalPalette.current.fabric?.texture != null) LocalPalette.current.accent else Color(0xFF5AA9F8))
                         Text(if (search.isBlank()) tl("Dossier vide", "Empty folder") else tl("Aucun résultat", "No results"), style = MaterialTheme.typography.titleMedium, color = p.foreground)
                         if (search.isBlank()) Text(tl("Touche + pour ajouter des fichiers, des photos ou un dossier.", "Tap + to add files, photos or a folder."), style = MaterialTheme.typography.labelMedium, color = p.secondary, textAlign = TextAlign.Center)
                     } } else if (grid) LazyVerticalGrid(GridCells.Adaptive(92.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -187,7 +187,7 @@ private fun MainNav(activity: TakoActivity, locked: Boolean) {
         nav.navigate(route) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
     }
 
-    Box(Modifier.fillMaxSize().nestedScroll(bar)) {
+    Box(Modifier.fillMaxSize().nestedScroll(bar).party()) {
         CompositionLocalProvider(LocalBottomBar provides if (shown) height else null) {
             Pages(nav, Modifier.glassSource(source), PaddingValues(bottom = if (shown) height else inset), still)
         }
@@ -200,6 +200,7 @@ private fun MainNav(activity: TakoActivity, locked: Boolean) {
                 if (skeuo) SkeuoTabBar(tabs, at, inset, { open(TABS[it]) }, m, pill) else if (p.surface == Surface.EXPRESSIVE) ExpressiveTabBar(tabs, at, bar, lift, { open(TABS[it]) }, m, pill) else TakoTabBar(tabs, at, bar, lift, { open(TABS[it]) }, m, pill)
             }
         }
+        PartyBanner(if (shown) height else inset)
     }
 }
 

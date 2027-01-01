@@ -765,6 +765,19 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_contacts" />
         </receiver>
+        <receiver android:name=".widget.SessionWidget" android:exported="false" android:label="@string/widget_session">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_session" />
+        </receiver>
+        <receiver android:name=".widget.ToleranceWidget" android:exported="false" android:label="@string/widget_tolerance">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tolerance" />
+        </receiver>
+        <!-- Tuile « Ajouter une prise » des réglages rapides -->
+        <service android:name=".widget.AddTile" android:exported="true" android:icon="@drawable/ic_stat_tako" android:label="@string/sc_add_dose"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <receiver android:name=".notify.BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

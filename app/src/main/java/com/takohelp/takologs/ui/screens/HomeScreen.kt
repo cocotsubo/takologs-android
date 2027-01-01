@@ -69,6 +69,7 @@ import com.takohelp.takologs.ui.TakoChip
 import com.takohelp.takologs.ui.TakoGlyph
 import com.takohelp.takologs.ui.TakoIcons
 import com.takohelp.takologs.ui.TakoLogo
+import com.takohelp.takologs.ui.partyTrigger
 import com.takohelp.takologs.ui.TakoScreen
 import com.takohelp.takologs.ui.bold
 import com.takohelp.takologs.ui.cardSurface
@@ -124,7 +125,7 @@ fun HomeScreen(nav: NavHostController, outer: PaddingValues) {
         LazyColumn(m.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             item(key = "top") {
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-                    TakoLogo(64.dp, Modifier.padding(top = 6.dp), vertical = true)
+                    TakoLogo(64.dp, Modifier.padding(top = 6.dp).partyTrigger(), vertical = true)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MyAvatar(34.dp)
                         Text(greeting(s.name), style = t.titleLarge, color = p.secondary)

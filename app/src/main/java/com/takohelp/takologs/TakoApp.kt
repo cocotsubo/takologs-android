@@ -32,6 +32,7 @@ import com.takohelp.takologs.notify.Notifier
 import com.takohelp.takologs.notify.Planner
 import com.takohelp.takologs.notify.Reminders
 import com.takohelp.takologs.ui.Wallpapers
+import com.takohelp.takologs.widget.Widgets
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -102,12 +106,15 @@ class TakoApp : Application() {
         Notifier.createChannels(this)
         journal.onChange = { fromSync ->
             Notifier.updateSession(this)
+            Widgets.refresh(this)
             Planner.refresh(this)
             backup.schedule()
             shared.journalChanged()
             if (journal.isReal) appScope.launch { trophies.evaluate(journal.db.value) }
             if (!fromSync) scheduleAutoSync(delayMs = 20_000)
         }
+        // Un changement de thème, de langue ou de verrouillage se voit aussi sur les widgets.
+        appScope.launch { prefs.settings.drop(1).map { listOf(it.fantasy, it.hue, it.look, it.appearance, it.language, it.hideNotifications, it.lock.enabled, it.name) }.distinctUntilChanged().collect { Widgets.refresh(this@TakoApp) } }
         pharmacy.onChange = { Reminders.schedulePharmacy(this); Planner.refresh(this) }
     }
 

@@ -9,4 +9,8 @@
     <string name="widget_contacts">Contacts TakoApp</string>
     <string name="widget_description">Écris à tes contacts en un geste.</string>
     <string name="widget_empty">Ajoute des contacts dans TakoApp pour les retrouver ici.</string>
+    <string name="widget_session">Session en cours</string>
+    <string name="widget_session_text">La courbe et le chrono de la session en cours, ou ton résumé.</string>
+    <string name="widget_tolerance">Tolérance</string>
+    <string name="widget_tolerance_text">Le retour de ta tolérance, substance par substance.</string>
 </resources>
